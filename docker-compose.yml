@@ -6,6 +6,8 @@ services:
       - "8080:80"
     volumes:
       - ./sentrifugo:/var/www/html
+    environment:
+      PAYROLL_API_URL: "http://host.docker.internal:8000/api/v1/sync/employee"
     depends_on:
       - db
       - mailpit
