@@ -1779,6 +1779,272 @@ class Default_IndexController extends Zend_Controller_Action
 			exit;
 		}
 	}
+
+	public function syncemployeeAction()
+	{
+		$this->_helper->layout->disableLayout();
+		$this->_helper->viewRenderer->setNoRender();
+
+		$apiKey = '';
+		if (isset($_SERVER['HTTP_X_SENTRIFUGO_KEY'])) {
+			$apiKey = $_SERVER['HTTP_X_SENTRIFUGO_KEY'];
+		} elseif (function_exists('getallheaders')) {
+			$headers = getallheaders();
+			$apiKey = isset($headers['X-Sentrifugo-Key'])
+				? $headers['X-Sentrifugo-Key']
+				: (isset($headers['x-sentrifugo-key']) ? $headers['x-sentrifugo-key'] : '');
+		}
+
+		$expectedKey = defined('SENTRIFUGO_PAYROLL_API_KEY')
+			? SENTRIFUGO_PAYROLL_API_KEY
+			: Default_Model_NosmayPayrollClient::getApiKey();
+
+		if ($apiKey !== $expectedKey) {
+			header('Content-Type: application/json', true, 401);
+			echo json_encode(array('status' => 'unauthorized', 'message' => 'Invalid API key.'));
+			exit;
+		}
+
+		$data = json_decode(file_get_contents('php://input'), true);
+		if (!is_array($data)) {
+			header('Content-Type: application/json', true, 422);
+			echo json_encode(array('status' => 'error', 'message' => 'Invalid JSON payload.'));
+			exit;
+		}
+
+		$empCode = isset($data['emp_code']) ? trim((string) $data['emp_code']) : '';
+		$firstname = isset($data['firstname']) ? trim((string) $data['firstname']) : '';
+		$lastname = isset($data['lastname']) ? trim((string) $data['lastname']) : '';
+		$email = isset($data['email']) ? trim((string) $data['email']) : '';
+
+		if ($empCode === '' || $firstname === '' || $lastname === '') {
+			header('Content-Type: application/json', true, 422);
+			echo json_encode(array('status' => 'error', 'message' => 'emp_code, firstname, and lastname are required.'));
+			exit;
+		}
+
+		$userfullname = trim($firstname . ' ' . $lastname);
+		$contact = isset($data['contact']) ? trim((string) $data['contact']) : null;
+		$dateJoined = !empty($data['date_joined']) ? substr((string) $data['date_joined'], 0, 10) : date('Y-m-d');
+		$rawStatus = isset($data['status']) ? strtolower(trim((string) $data['status'])) : 'active';
+		$isActive = in_array($rawStatus, array('inactive', 'blacklisted', 'retired', '0'), true) ? 0 : 1;
+		$plainPassword = !empty($data['password']) ? (string) $data['password'] : null;
+
+		$db = Zend_Db_Table::getDefaultAdapter();
+		$db->beginTransaction();
+
+		try {
+			$now = gmdate("Y-m-d H:i:s");
+
+			// Resolve optional placement records in Sentrifugo
+			$businessUnitId = 0;
+			if (!empty($data['business_unit']) || !empty($data['business_unit_code'])) {
+				$bu = $db->fetchRow(
+					"SELECT id FROM main_businessunits WHERE isactive = 1 AND (unitcode = ? OR LOWER(TRIM(unitname)) = ?) LIMIT 1",
+					array((string) ($data['business_unit_code'] ?? ''), strtolower(trim((string) ($data['business_unit'] ?? ''))))
+				);
+				if ($bu) {
+					$businessUnitId = (int) $bu['id'];
+				}
+			}
+
+			$departmentId = null;
+			if (!empty($data['department']) || !empty($data['department_code'])) {
+				$dept = $db->fetchRow(
+					"SELECT id FROM main_departments WHERE isactive = 1 AND (deptcode = ? OR LOWER(TRIM(deptname)) = ?) LIMIT 1",
+					array((string) ($data['department_code'] ?? ''), strtolower(trim((string) ($data['department'] ?? ''))))
+				);
+				if ($dept) {
+					$departmentId = (int) $dept['id'];
+				}
+			}
+
+			$jobtitleId = null;
+			if (!empty($data['job_title']) || !empty($data['job_title_code'])) {
+				$jt = $db->fetchRow(
+					"SELECT id FROM main_jobtitles WHERE isactive = 1 AND (jobtitlecode = ? OR LOWER(TRIM(jobtitlename)) = ?) LIMIT 1",
+					array((string) ($data['job_title_code'] ?? ''), strtolower(trim((string) ($data['job_title'] ?? ''))))
+				);
+				if ($jt) {
+					$jobtitleId = (int) $jt['id'];
+				} else {
+					try {
+						$jtCode = !empty($data['job_title_code']) ? $data['job_title_code'] : strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', (string) $data['job_title']), 0, 10));
+						$db->insert('main_jobtitles', array(
+							'jobtitlecode' => $jtCode ?: ('JT' . time()),
+							'jobtitlename' => (string) $data['job_title'],
+							'createdby' => 1,
+							'modifiedby' => 1,
+							'createddate' => $now,
+							'modifieddate' => $now,
+							'isactive' => 1,
+						));
+						$jobtitleId = (int) $db->lastInsertId('main_jobtitles');
+					} catch (Exception $ignored) {}
+				}
+			}
+
+			$positionId = null;
+			if (!empty($data['position'])) {
+				$pos = $db->fetchRow(
+					"SELECT id FROM main_positions WHERE isactive = 1 AND LOWER(TRIM(positionname)) = ? LIMIT 1",
+					array(strtolower(trim((string) $data['position'])))
+				);
+				if ($pos) {
+					$positionId = (int) $pos['id'];
+				} else {
+					try {
+						$db->insert('main_positions', array(
+							'positionname' => (string) $data['position'],
+							'jobtitleid' => $jobtitleId ?: 0,
+							'createdby' => 1,
+							'modifiedby' => 1,
+							'createddate' => $now,
+							'modifieddate' => $now,
+							'isactive' => 1,
+						));
+						$positionId = (int) $db->lastInsertId('main_positions');
+					} catch (Exception $ignored) {}
+				}
+			}
+
+			$prefixId = null;
+			if (!empty($data['title'])) {
+				$cleanPrefix = rtrim(trim((string) $data['title']), '.');
+				$pref = $db->fetchRow(
+					"SELECT id FROM main_prefix WHERE isactive = 1 AND LOWER(TRIM(TRAILING '.' FROM prefix)) = ? LIMIT 1",
+					array(strtolower($cleanPrefix))
+				);
+				if ($pref) {
+					$prefixId = (int) $pref['id'];
+				}
+			}
+
+			// Find existing user by employeeId (or email fallback)
+			$existingUser = $db->fetchRow("SELECT * FROM main_users WHERE employeeId = ? LIMIT 1", array($empCode));
+			if (!$existingUser && $email !== '') {
+				$existingUser = $db->fetchRow("SELECT * FROM main_users WHERE LOWER(TRIM(emailaddress)) = ? LIMIT 1", array(strtolower($email)));
+			}
+
+			$usersModel = new Default_Model_Usermanagement();
+			$employeeModal = new Default_Model_Employee();
+
+			if ($existingUser) {
+				$userId = (int) $existingUser['id'];
+				$userUpdate = array(
+					'employeeId'    => $empCode,
+					'firstname'     => $firstname,
+					'lastname'      => $lastname,
+					'userfullname'  => $userfullname,
+					'contactnumber' => $contact !== '' ? $contact : null,
+					'isactive'      => $isActive,
+					'emptemplock'   => $isActive === 1 ? 0 : 1,
+					'modifiedby'    => 1,
+					'modifieddate'  => $now,
+				);
+				if ($email !== '') {
+					$userUpdate['emailaddress'] = $email;
+				}
+				if ($jobtitleId !== null) {
+					$userUpdate['jobtitle_id'] = $jobtitleId;
+				}
+				if ($plainPassword !== null) {
+					$userUpdate['emppassword'] = md5($plainPassword);
+				}
+				$usersModel->SaveorUpdateUserData($userUpdate, 'id = ' . $userId);
+
+				$existingEmp = $db->fetchRow("SELECT id FROM main_employees WHERE user_id = ? LIMIT 1", array($userId));
+				$empData = array(
+					'isactive'     => $isActive,
+					'modifiedby'   => 1,
+					'modifieddate' => $now,
+				);
+				if ($departmentId !== null) $empData['department_id'] = $departmentId;
+				if ($businessUnitId > 0) $empData['businessunit_id'] = $businessUnitId;
+				if ($jobtitleId !== null) $empData['jobtitle_id'] = $jobtitleId;
+				if ($positionId !== null) $empData['position_id'] = $positionId;
+				if ($prefixId !== null) $empData['prefix_id'] = $prefixId;
+				if ($contact !== null && $contact !== '') $empData['office_number'] = $contact;
+				if (!empty($data['date_joined'])) $empData['date_of_joining'] = $dateJoined;
+
+				if ($existingEmp) {
+					$employeeModal->SaveorUpdateEmployeeData($empData, array('user_id=?' => $userId));
+				} else {
+					$empData['user_id'] = $userId;
+					$empData['reporting_manager'] = 0;
+					$empData['date_of_joining'] = $dateJoined;
+					$empData['createdby'] = 1;
+					$empData['createddate'] = $now;
+					$employeeModal->SaveorUpdateEmployeeData($empData, '');
+				}
+			} else {
+				// Default Employee role (group_id = 4)
+				$empRoleRow = $db->fetchRow("SELECT id FROM main_roles WHERE group_id = 4 AND isactive = 1 ORDER BY id ASC LIMIT 1");
+				$empRoleId = $empRoleRow ? (int) $empRoleRow['id'] : 5;
+
+				$initialPwd = $plainPassword !== null ? $plainPassword : substr(md5(uniqid((string) mt_rand(), true)), 0, 10);
+
+				$userInsert = array(
+					'emprole'       => $empRoleId,
+					'firstname'     => $firstname,
+					'lastname'      => $lastname,
+					'userfullname'  => $userfullname,
+					'emailaddress'  => $email !== '' ? $email : ($empCode . '@nosmay.local'),
+					'contactnumber' => $contact !== '' ? $contact : null,
+					'jobtitle_id'   => $jobtitleId,
+					'emppassword'   => md5($initialPwd),
+					'employeeId'    => $empCode,
+					'modeofentry'   => 'Direct',
+					'selecteddate'  => $dateJoined,
+					'userstatus'    => 'old',
+					'isactive'      => $isActive,
+					'emptemplock'   => $isActive === 1 ? 0 : 1,
+					'createdby'     => 1,
+					'createddate'   => $now,
+					'modifiedby'    => 1,
+					'modifieddate'  => $now,
+				);
+				$userId = (int) $usersModel->SaveorUpdateUserData($userInsert, '');
+
+				$empStatusRow = $db->fetchRow("SELECT workcodename FROM main_employmentstatus WHERE isactive = 1 ORDER BY id ASC LIMIT 1");
+				$empData = array(
+					'user_id'           => $userId,
+					'reporting_manager' => 0,
+					'emp_status_id'     => $empStatusRow ? $empStatusRow['workcodename'] : null,
+					'businessunit_id'   => $businessUnitId,
+					'department_id'     => $departmentId,
+					'jobtitle_id'       => $jobtitleId,
+					'position_id'       => $positionId,
+					'prefix_id'         => $prefixId,
+					'office_number'     => $contact !== '' ? $contact : null,
+					'date_of_joining'   => $dateJoined,
+					'isactive'          => $isActive,
+					'createdby'         => 1,
+					'createddate'       => $now,
+					'modifiedby'        => 1,
+					'modifieddate'      => $now,
+				);
+				$employeeModal->SaveorUpdateEmployeeData($empData, '');
+			}
+
+			$db->commit();
+
+			header('Content-Type: application/json', true, 200);
+			echo json_encode(array(
+				'status'   => 'success',
+				'message'  => 'Employee synced to Sentrifugo successfully.',
+				'emp_code' => $empCode,
+				'user_id'  => $userId,
+			));
+			exit;
+		} catch (Exception $e) {
+			$db->rollBack();
+			error_log('SENTRIFUGO EMPLOYEE SYNC ERROR: ' . $e->getMessage());
+			header('Content-Type: application/json', true, 500);
+			echo json_encode(array('status' => 'error', 'message' => $e->getMessage()));
+			exit;
+		}
+	}
 	
 }
 
