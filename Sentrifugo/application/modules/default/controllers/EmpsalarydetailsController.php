@@ -371,6 +371,12 @@ class Default_EmpsalarydetailsController extends Zend_Controller_Action
 		 					$this->view->form = $empsalarydetailsform;
 		 					$this->view->employeedata = $employeeData[0];
 
+							$empCode = !empty($employeeData[0]['employeeId']) ? $employeeData[0]['employeeId'] : '';
+							$compResp = Default_Model_NosmayPayrollClient::getEmployeeCompensation($empCode);
+							$this->view->payrollEmpInfo = isset($compResp['employee']) ? $compResp['employee'] : array();
+							$this->view->payrollSalary = isset($compResp['salary']) ? $compResp['salary'] : array();
+							$this->view->payrollCompError = $compResp['success'] ? '' : $compResp['message'];
+
 							
 
 		 				}

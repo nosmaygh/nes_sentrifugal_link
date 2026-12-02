@@ -517,4 +517,54 @@ class Default_Model_NosmayPayrollClient
             'payslips' => array(),
         );
     }
+
+    
+    public static function getEmployeeCompensation($empCode)
+    {
+        $empCode = trim((string) $empCode);
+        if ($empCode === '') {
+            return array('success' => false, 'message' => 'Employee code is missing.');
+        }
+
+        $url = str_replace(
+            'sync/employee',
+            'employees/' . rawurlencode($empCode) . '/compensation',
+            self::getApiUrl()
+        );
+
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'X-Sentrifugo-Key: ' . self::getApiKey(),
+            'Accept: application/json',
+        ));
+        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($curlError) {
+            return array('success' => false, 'message' => 'Cannot connect to Payroll server: ' . $curlError);
+        }
+
+        $decoded = json_decode($response, true);
+        if ($httpCode >= 200 && $httpCode < 300 && is_array($decoded)) {
+            return array(
+                'success'       => true,
+                'employee'      => isset($decoded['employee']) ? $decoded['employee'] : array(),
+                'salary'        => isset($decoded['salary']) ? $decoded['salary'] : array(),
+                'remunerations' => isset($decoded['remunerations']) ? $decoded['remunerations'] : array(),
+                'benefits'      => isset($decoded['benefits']) ? $decoded['benefits'] : array(),
+                'message'       => '',
+            );
+        }
+
+        return array(
+            'success' => false,
+            'message' => isset($decoded['message']) ? $decoded['message'] : ('Payroll error (HTTP ' . $httpCode . ')'),
+        );
+    }
 }

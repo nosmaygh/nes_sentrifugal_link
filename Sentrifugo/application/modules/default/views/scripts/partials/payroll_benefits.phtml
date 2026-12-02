@@ -1,0 +1,48 @@
+<h3 style="margin:0 0 12px 0; font-size:15px; font-weight:600; color:#333;">
+    Payroll Benefits (Benefits in Kind / Non-Cash)
+</h3>
+
+<?php if (!empty($this->payrollCompError)) { ?>
+    <div class="ml-alert-1-info m1-info-set">
+        <div class="style-1-icon info"></div>
+        <?php echo $this->escape($this->payrollCompError); ?>
+    </div>
+<?php } elseif (empty($this->payrollBenefits)) { ?>
+    <div class="ml-alert-1-info m1-info-set">
+        <div class="style-1-icon info"></div>
+        No benefits in kind are assigned to this employee in Payroll yet.
+    </div>
+<?php } else { ?>
+    <div class="new-grid-table" style="overflow-x:auto;">
+        <table width="100%" cellspacing="0" cellpadding="8" border="0" style="border:1px solid #dcdcdc; border-collapse:collapse; font-size:13px;">
+            <thead>
+                <tr style="background:#f4f6f8; text-align:left; border-bottom:1px solid #dcdcdc;">
+                    <th style="padding:8px 10px;">Code</th>
+                    <th style="padding:8px 10px;">Benefit Name</th>
+                    <th style="padding:8px 10px;">Category</th>
+                    <th style="padding:8px 10px;">Estimated Value (Non-Cash)</th>
+                    <th style="padding:8px 10px;">Tax Exclusive</th>
+                    <th style="padding:8px 10px;">Source</th>
+                    <th style="padding:8px 10px;">Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($this->payrollBenefits as $ben) { ?>
+                    <tr style="border-bottom:1px solid #eee;">
+                        <td style="padding:8px 10px; color:#555;"><?php echo $this->escape($ben['benefit_code'] ?? ''); ?></td>
+                        <td style="padding:8px 10px; font-weight:600;"><?php echo $this->escape($ben['benefit_name'] ?? ''); ?></td>
+                        <td style="padding:8px 10px;">
+                            <span style="padding:2px 8px; border-radius:3px; font-size:11px; background:#e0f2fe; color:#0369a1; font-weight:600;">
+                                <?php echo $this->escape($ben['kind'] ?? 'Benefit in Kind (Non-Cash)'); ?>
+                            </span>
+                        </td>
+                        <td style="padding:8px 10px; font-weight:600;">GH&#8373; <?php echo number_format((float) ($ben['benefit_value'] ?? 0), 2); ?></td>
+                        <td style="padding:8px 10px;"><?php echo $this->escape($ben['tax_exclusive'] ?? 'Yes'); ?></td>
+                        <td style="padding:8px 10px; color:#555;"><?php echo $this->escape($ben['source'] ?? ''); ?></td>
+                        <td style="padding:8px 10px; color:#555;"><?php echo $this->escape($ben['benefit_description'] ?? '—'); ?></td>
+                    </tr>
+                <?php } ?>
+            </tbody>
+        </table>
+    </div>
+<?php } ?>

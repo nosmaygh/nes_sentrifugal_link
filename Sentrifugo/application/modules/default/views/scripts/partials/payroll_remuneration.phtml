@@ -1,0 +1,57 @@
+<h3 style="margin:0 0 12px 0; font-size:15px; font-weight:600; color:#333;">
+    Payroll Remunerations (Earnings &amp; Deductions List)
+</h3>
+
+<?php if (!empty($this->payrollCompError)) { ?>
+    <div class="ml-alert-1-info m1-info-set">
+        <div class="style-1-icon info"></div>
+        <?php echo $this->escape($this->payrollCompError); ?>
+    </div>
+<?php } elseif (empty($this->payrollRemunerations)) { ?>
+    <div class="ml-alert-1-info m1-info-set">
+        <div class="style-1-icon info"></div>
+        No earnings or deductions are assigned to this employee in Payroll yet.
+    </div>
+<?php } else { ?>
+    <div class="new-grid-table" style="overflow-x:auto;">
+        <table width="100%" cellspacing="0" cellpadding="8" border="0" style="border:1px solid #dcdcdc; border-collapse:collapse; font-size:13px;">
+            <thead>
+                <tr style="background:#f4f6f8; text-align:left; border-bottom:1px solid #dcdcdc;">
+                    <th style="padding:8px 10px;">Code</th>
+                    <th style="padding:8px 10px;">Name</th>
+                    <th style="padding:8px 10px;">Type</th>
+                    <th style="padding:8px 10px;">Basis</th>
+                    <th style="padding:8px 10px;">Amount</th>
+                    <th style="padding:8px 10px;">Frequency</th>
+                    <th style="padding:8px 10px;">Taxable</th>
+                    <th style="padding:8px 10px;">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($this->payrollRemunerations as $rem) {
+                    $isDed = (($rem['raw_type'] ?? '') === 'deduction');
+                ?>
+                    <tr style="border-bottom:1px solid #eee;">
+                        <td style="padding:8px 10px; color:#555;"><?php echo $this->escape($rem['code'] ?? ''); ?></td>
+                        <td style="padding:8px 10px; font-weight:600;"><?php echo $this->escape($rem['name'] ?? ''); ?></td>
+                        <td style="padding:8px 10px;">
+                            <span style="padding:2px 8px; border-radius:3px; font-size:11px; color:#fff; background:<?php echo $isDed ? '#b91c1c' : '#15803d'; ?>;">
+                                <?php echo $this->escape($rem['type'] ?? ''); ?>
+                            </span>
+                        </td>
+                        <td style="padding:8px 10px;">
+                            <?php echo $this->escape($rem['basis'] ?? ''); ?>
+                            <?php if (strtolower((string) ($rem['basis'] ?? '')) === 'percentage') { ?>
+                                (<?php echo $this->escape($rem['basis_value'] ?? 0); ?>%)
+                            <?php } ?>
+                        </td>
+                        <td style="padding:8px 10px; font-weight:600;">GH&#8373; <?php echo number_format((float) ($rem['amount'] ?? 0), 2); ?></td>
+                        <td style="padding:8px 10px;"><?php echo $this->escape($rem['frequency'] ?? ''); ?></td>
+                        <td style="padding:8px 10px;"><?php echo $this->escape($rem['taxable'] ?? ''); ?></td>
+                        <td style="padding:8px 10px;"><?php echo $this->escape($rem['status'] ?? ''); ?></td>
+                    </tr>
+                <?php } ?>
+            </tbody>
+        </table>
+    </div>
+<?php } ?>

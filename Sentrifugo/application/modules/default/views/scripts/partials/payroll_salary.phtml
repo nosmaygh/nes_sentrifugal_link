@@ -1,0 +1,94 @@
+<div style="margin-top:18px; clear:both;">
+    <h3 style="margin:0 0 10px 0; font-size:15px; font-weight:600; color:#333;">
+        Payroll Salary Breakdown (Earnings &amp; Deductions)
+    </h3>
+
+    <?php if (!empty($this->payrollCompError)) { ?>
+        <div class="ml-alert-1-info m1-info-set">
+            <div class="style-1-icon info"></div>
+            <?php echo $this->escape($this->payrollCompError); ?>
+        </div>
+    <?php } elseif (empty($this->payrollSalary)) { ?>
+        <div class="ml-alert-1-info m1-info-set">
+            <div class="style-1-icon info"></div>
+            No salary breakdown available from Payroll yet.
+        </div>
+    <?php } else {
+        $sal = $this->payrollSalary;
+        $empInfo = !empty($this->payrollEmpInfo) ? $this->payrollEmpInfo : array();
+    ?>
+        <div style="margin-bottom:10px; font-size:12px; color:#555;">
+            <strong>Source Period:</strong> <?php echo $this->escape($sal['period_label'] ?? 'Current'); ?>
+            <?php if (!empty($empInfo['salary_group'])) { ?>
+                &nbsp;|&nbsp; <strong>Salary Group:</strong> <?php echo $this->escape($empInfo['salary_group']); ?>
+            <?php } ?>
+            <?php if (!empty($empInfo['payment_method'])) { ?>
+                &nbsp;|&nbsp; <strong>Payment Method:</strong> <?php echo $this->escape($empInfo['payment_method']); ?>
+            <?php } ?>
+        </div>
+
+        <div style="display:flex; gap:16px; flex-wrap:wrap;">
+            <!-- Earnings -->
+            <div style="flex:1; min-width:260px;">
+                <table width="100%" cellspacing="0" cellpadding="8" border="0" style="border:1px solid #dcdcdc; border-collapse:collapse; font-size:13px;">
+                    <thead>
+                        <tr style="background:#eef6ee; border-bottom:1px solid #dcdcdc; text-align:left;">
+                            <th style="padding:8px 10px;">Earnings</th>
+                            <th style="padding:8px 10px; text-align:right;">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom:1px solid #eee;">
+                            <td style="padding:8px 10px;">Basic Salary</td>
+                            <td style="padding:8px 10px; text-align:right;">GH&#8373; <?php echo number_format((float) ($sal['basic_salary'] ?? 0), 2); ?></td>
+                        </tr>
+                        <?php foreach (($sal['earnings'] ?? array()) as $earn) { ?>
+                            <tr style="border-bottom:1px solid #eee;">
+                                <td style="padding:8px 10px;"><?php echo $this->escape($earn['description'] ?? ''); ?></td>
+                                <td style="padding:8px 10px; text-align:right;">GH&#8373; <?php echo number_format((float) ($earn['amount'] ?? 0), 2); ?></td>
+                            </tr>
+                        <?php } ?>
+                        <tr style="background:#f9fafb; font-weight:600;">
+                            <td style="padding:8px 10px;">Gross Earnings</td>
+                            <td style="padding:8px 10px; text-align:right;">GH&#8373; <?php echo number_format((float) ($sal['gross_earnings'] ?? 0), 2); ?></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Deductions -->
+            <div style="flex:1; min-width:260px;">
+                <table width="100%" cellspacing="0" cellpadding="8" border="0" style="border:1px solid #dcdcdc; border-collapse:collapse; font-size:13px;">
+                    <thead>
+                        <tr style="background:#fdf2f2; border-bottom:1px solid #dcdcdc; text-align:left;">
+                            <th style="padding:8px 10px;">Deductions</th>
+                            <th style="padding:8px 10px; text-align:right;">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($sal['deductions'])) { ?>
+                            <tr style="border-bottom:1px solid #eee;">
+                                <td colspan="2" style="padding:8px 10px; color:#777;">No deductions.</td>
+                            </tr>
+                        <?php } else {
+                            foreach ($sal['deductions'] as $ded) { ?>
+                            <tr style="border-bottom:1px solid #eee;">
+                                <td style="padding:8px 10px;"><?php echo $this->escape($ded['description'] ?? ''); ?></td>
+                                <td style="padding:8px 10px; text-align:right;">GH&#8373; <?php echo number_format((float) ($ded['amount'] ?? 0), 2); ?></td>
+                            </tr>
+                        <?php } } ?>
+                        <tr style="background:#f9fafb; font-weight:600;">
+                            <td style="padding:8px 10px;">Total Deductions</td>
+                            <td style="padding:8px 10px; text-align:right;">GH&#8373; <?php echo number_format((float) ($sal['total_deductions'] ?? 0), 2); ?></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div style="margin-top:12px; padding:10px 14px; background:#f4f6f8; border:1px solid #dcdcdc; font-size:14px; font-weight:600; display:flex; justify-content:space-between;">
+            <span>Net Pay</span>
+            <span>GH&#8373; <?php echo number_format((float) ($sal['net_pay'] ?? 0), 2); ?></span>
+        </div>
+    <?php } ?>
+</div>

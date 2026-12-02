@@ -70,6 +70,11 @@ class Default_EmpremunerationdetailsController extends Zend_Controller_Action
 					$this->view->id=$userid;
 					$this->view->employeedata = $employeeData[0];
 
+					$empCode = !empty($employeeData[0]['employeeId']) ? $employeeData[0]['employeeId'] : '';
+					$compResp = Default_Model_NosmayPayrollClient::getEmployeeCompensation($empCode);
+					$this->view->payrollRemunerations = isset($compResp['remunerations']) ? $compResp['remunerations'] : array();
+					$this->view->payrollCompError = $compResp['success'] ? '' : $compResp['message'];
+
 					if($this->getRequest()->getPost())
 					{
 					}
@@ -116,6 +121,11 @@ class Default_EmpremunerationdetailsController extends Zend_Controller_Action
 					}
 					$this->view->id=$userid;
 					$this->view->employeedata = $employeeData[0];
+
+					$empCode = !empty($employeeData[0]['employeeId']) ? $employeeData[0]['employeeId'] : '';
+					$compResp = Default_Model_NosmayPayrollClient::getEmployeeCompensation($empCode);
+					$this->view->payrollRemunerations = isset($compResp['remunerations']) ? $compResp['remunerations'] : array();
+					$this->view->payrollCompError = $compResp['success'] ? '' : $compResp['message'];
 
 					if($this->getRequest()->getPost())
 					{

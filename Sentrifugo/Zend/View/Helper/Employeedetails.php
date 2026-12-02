@@ -556,6 +556,12 @@ class Zend_View_Helper_Employeedetails extends Zend_View_Helper_Abstract {
 
 			if(!empty($empOrganizationTabs) && in_array("emp_payslips", $empOrganizationTabs))
 			$tabsHtml .= '<li id = "emp_payslips"><a href="'.BASE_URL.'mydetails/payslips">'.TAB_EMP_PAY_SLIPS.'</a></li>';
+
+			if(!empty($empOrganizationTabs) && in_array("emp_renumeration", $empOrganizationTabs))
+			$tabsHtml .= '<li id = "emp_renumeration"><a href="'.BASE_URL.'mydetails/remuneration">'.TAB_EMP_REMUNERATION.'</a></li>';
+
+			if(!empty($empOrganizationTabs) && in_array("emp_benifits", $empOrganizationTabs))
+			$tabsHtml .= '<li id = "emp_benifits"><a href="'.BASE_URL.'mydetails/benefits">'.TAB_EMP_BENEFITS.'</a></li>';
 			
 			if(!empty($empOrganizationTabs) && in_array("assetdetails", $empOrganizationTabs))
 			$tabsHtml .= '<li id = "assetdetails"><a href="'.BASE_URL.'mydetails/assetdetailsview">'.TAB_EMP_ASSETS.'</a></li>';
