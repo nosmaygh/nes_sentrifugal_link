@@ -418,6 +418,48 @@ class Default_Form_employee extends Zend_Form
                 $disp_requi = new Zend_Form_Element_Text('disp_requi');
                 $disp_requi->setAttrib('readonly', 'readonly');
 				$disp_requi->setAttrib('onfocus', 'this.blur()');
+
+
+                $ssnit_no = new Zend_Form_Element_Text('ssnit_no');
+                $ssnit_no->setLabel('SSNIT ID');
+                $ssnit_no->setAttrib('maxLength', 50);
+                $ssnit_no->addFilter(new Zend_Filter_StringTrim());
+
+                $tin_number = new Zend_Form_Element_Text('tin_number');
+                $tin_number->setLabel('TIN Number');
+                $tin_number->setAttrib('maxLength', 50);
+                $tin_number->addFilter(new Zend_Filter_StringTrim());
+
+                $ghana_card_number = new Zend_Form_Element_Text('ghana_card_number');
+                $ghana_card_number->setLabel('Ghana Card');
+                $ghana_card_number->setAttrib('maxLength', 50);
+                $ghana_card_number->addFilter(new Zend_Filter_StringTrim());
+
+                $payment_method = new Zend_Form_Element_Select('payment_method');
+                $payment_method->setLabel('Payment Type');
+                $payment_method->setRegisterInArrayValidator(false);
+
+                $salary_type = new Zend_Form_Element_Select('salary_type');
+                $salary_type->setLabel('Salary Type');
+                $salary_type->setRegisterInArrayValidator(false);
+                $salary_type->addMultiOptions(array(
+                    'custom' => 'Custom Salary',
+                    'salaryGroup' => 'Salary Group',
+                ));
+
+                $salary_group_code = new Zend_Form_Element_Select('salary_group_code');
+                $salary_group_code->setLabel('Salary Group');
+                $salary_group_code->setRegisterInArrayValidator(false);
+                $salary_group_code->addMultiOption('', 'Select Salary Group');
+
+                $custom_salary = new Zend_Form_Element_Text('custom_salary');
+                $custom_salary->setLabel('Custom Salary (GHS)');
+                $custom_salary->setAttrib('maxLength', 15);
+                $custom_salary->addFilter(new Zend_Filter_StringTrim());
+                $custom_salary->addValidator('regex', true, array(
+                    'pattern' => '/^\d+(\.\d{1,2})?$/',
+                    'messages' => array('regexNotMatch' => 'Please enter a valid salary amount.'),
+                ));
                 //end of fields from user management
                 
                 
@@ -427,7 +469,7 @@ class Default_Form_employee extends Zend_Form
                                          $position,$prefix_id,$extension_number,$office_number,$office_faxnumber,$yearsofexp,$date_of_joining,$date_of_leaving,$submit,$employeeId,
                                          $modeofentry,$candidatereferredby,$rccandidatename,$emailaddress,
                                          $emprole,$hid_modeofentry,$hid_rccandidatename,$other_modeofentry,$act_inact,
-                                         $disp_requi,$first_name,$last_name,$employeeNumId,$final_emp_id));
+                                         $disp_requi,$first_name,$last_name,$employeeNumId,$final_emp_id,$ssnit_no,$tin_number,$ghana_card_number,$payment_method,$salary_type,$salary_group_code,$custom_salary));
                 $this->setElementDecorators(array('ViewHelper')); 
                 $this->setElementDecorators(array(
                     'UiWidgetElement',

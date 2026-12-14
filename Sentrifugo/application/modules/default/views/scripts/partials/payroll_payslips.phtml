@@ -1,0 +1,205 @@
+<?php
+$approvedSlips = array_values(array_filter(
+    !empty($this->payrollPayslips) && is_array($this->payrollPayslips) ? $this->payrollPayslips : array(),
+    function ($slip) {
+        return strtolower(trim((string) ($slip['status'] ?? ''))) === 'approved';
+    }
+));
+?>
+
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <h3 style="margin:0; font-size:15px; font-weight:600; color:#333;">Payroll Monthly Payslips</h3>
+    <?php if (!empty($this->payrollPortalUrl)) { ?>
+        <a href="<?php echo $this->escape($this->payrollPortalUrl); ?>" target="_blank" rel="noopener"
+           style="background:#2d6a4f; color:#fff; padding:7px 14px; border-radius:4px; text-decoration:none; font-size:12px; font-weight:600;">
+            Open Payroll Portal
+        </a>
+    <?php } ?>
+</div>
+
+<?php if (!empty($this->payrollPayslipsError)) { ?>
+    <div class="ml-alert-1-info m1-info-set">
+        <div class="style-1-icon info"></div>
+        <?php echo $this->escape($this->payrollPayslipsError); ?>
+    </div>
+<?php } elseif (empty($approvedSlips)) { ?>
+    <div class="ml-alert-1-info m1-info-set">
+        <div class="style-1-icon info"></div>
+        No approved payslips are available from Payroll yet.
+    </div>
+<?php } else { ?>
+    <!-- Month Search & Selector Toolbar -->
+    <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:16px;">
+        <div style="flex:1; min-width:200px;">
+            <label for="payslip-month-search" style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px;">
+                Search Month / Year
+            </label>
+            <input type="text" id="payslip-month-search" placeholder="e.g. Dec 2026, November..."
+                   style="width:100%; box-sizing:border-box; padding:7px 10px; border:1px solid #cbd5e1; border-radius:4px; font-size:13px;" />
+        </div>
+
+        <div style="flex:1; min-width:220px;">
+            <label for="payslip-month-select" style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px;">
+                Select Pay Period (<span id="payslip-match-count"><?php echo count($approvedSlips); ?></span> available)
+            </label>
+            <select id="payslip-month-select"
+                    style="width:100%; box-sizing:border-box; padding:7px 10px; border:1px solid #cbd5e1; border-radius:4px; font-size:13px; background:#fff;">
+                <?php foreach ($approvedSlips as $idx => $slip) {
+                    $label = !empty($slip['month_label']) ? $slip['month_label'] : ($slip['period_name'] ?? 'Period');
+                    $periodName = !empty($slip['period_name']) && $slip['period_name'] !== $label ? ' — ' . $slip['period_name'] : '';
+                    $searchBlob = strtolower(trim($label . ' ' . ($slip['period_name'] ?? '') . ' ' . ($slip['start_date'] ?? '') . ' ' . ($slip['end_date'] ?? '')));
+                ?>
+                    <option value="<?php echo (int) $idx; ?>" data-search="<?php echo $this->escape($searchBlob); ?>">
+                        <?php echo $this->escape($label . $periodName); ?>
+                    </option>
+                <?php } ?>
+            </select>
+        </div>
+    </div>
+
+    <div id="payslip-no-match" class="ml-alert-1-info m1-info-set" style="display:none;">
+        <div class="style-1-icon info"></div>
+        No approved payslip matches your search.
+    </div>
+
+    <!-- Single Selected Payslip Card -->
+    <?php foreach ($approvedSlips as $idx => $slip) {
+        $label = !empty($slip['month_label']) ? $slip['month_label'] : ($slip['period_name'] ?? 'Period');
+        $taxAmt = (float) ($slip['tax_amount'] ?? 0);
+        $ssnitAmt = (float) ($slip['ssnit_amount'] ?? 0);
+        $loanAmt = (float) ($slip['loan_deduction'] ?? 0);
+    ?>
+        <div class="payslip-period-card" data-index="<?php echo (int) $idx; ?>"
+             style="display:<?php echo $idx === 0 ? 'block' : 'none'; ?>; border:1px solid #dcdcdc; border-radius:6px; background:#fff; overflow:hidden;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 16px; background:#f4f6f8; border-bottom:1px solid #dcdcdc;">
+                <div>
+                    <div style="font-size:16px; font-weight:700; color:#1e293b;">
+                        <?php echo $this->escape($label); ?>
+                    </div>
+                    <div style="font-size:12px; color:#64748b; margin-top:2px;">
+                        <?php if (!empty($slip['period_name']) && $slip['period_name'] !== $label) { ?>
+                            <?php echo $this->escape($slip['period_name']); ?> &bull;
+                        <?php } ?>
+                        Period: <?php echo $this->escape(($slip['start_date'] ?? '') . ' to ' . ($slip['end_date'] ?? '')); ?>
+                    </div>
+                </div>
+                <span style="background:#dcfce7; color:#166534; border:1px solid #bbf7d0; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; text-transform:capitalize;">
+                    <?php echo $this->escape($slip['status'] ?? 'Approved'); ?>
+                </span>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:12px; padding:16px;">
+                <div style="flex:1; min-width:150px; padding:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px;">
+                    <div style="font-size:11px; text-transform:uppercase; color:#64748b; font-weight:600;">Gross Earnings</div>
+                    <div style="font-size:17px; font-weight:700; color:#0f172a; margin-top:4px;">
+                        GH&#8373; <?php echo number_format((float) ($slip['gross_salary'] ?? 0), 2); ?>
+                    </div>
+                </div>
+
+                <div style="flex:1; min-width:150px; padding:12px; background:#fef2f2; border:1px solid #fecaca; border-radius:4px;">
+                    <div style="font-size:11px; text-transform:uppercase; color:#991b1b; font-weight:600;">Total Deductions</div>
+                    <div style="font-size:17px; font-weight:700; color:#991b1b; margin-top:4px;">
+                        GH&#8373; <?php echo number_format((float) ($slip['deductions_total'] ?? 0), 2); ?>
+                    </div>
+                </div>
+
+                <div style="flex:1; min-width:150px; padding:12px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:4px;">
+                    <div style="font-size:11px; text-transform:uppercase; color:#166534; font-weight:600;">Net Pay</div>
+                    <div style="font-size:18px; font-weight:700; color:#166534; margin-top:4px;">
+                        GH&#8373; <?php echo number_format((float) ($slip['net_salary'] ?? 0), 2); ?>
+                    </div>
+                </div>
+            </div>
+
+            <?php if ($taxAmt > 0 || $ssnitAmt > 0 || $loanAmt > 0) { ?>
+                <div style="padding:0 16px 12px 16px; font-size:12px; color:#475569; display:flex; flex-wrap:wrap; gap:16px;">
+                    <?php if ($taxAmt > 0) { ?>
+                        <span><strong>PAYE Tax:</strong> GH&#8373; <?php echo number_format($taxAmt, 2); ?></span>
+                    <?php } ?>
+                    <?php if ($ssnitAmt > 0) { ?>
+                        <span><strong>SSNIT:</strong> GH&#8373; <?php echo number_format($ssnitAmt, 2); ?></span>
+                    <?php } ?>
+                    <?php if ($loanAmt > 0) { ?>
+                        <span><strong>Loan Deduction:</strong> GH&#8373; <?php echo number_format($loanAmt, 2); ?></span>
+                    <?php } ?>
+                </div>
+            <?php } ?>
+
+            <div style="display:flex; flex-wrap:wrap; gap:10px; padding:12px 16px; background:#f8fafc; border-top:1px solid #e2e8f0;">
+                <?php if (!empty($slip['view_url'])) { ?>
+                    <a href="<?php echo $this->escape($slip['view_url']); ?>" target="_blank" rel="noopener"
+                       style="background:#1d4ed8; color:#fff; padding:8px 16px; border-radius:4px; text-decoration:none; font-size:13px; font-weight:600;">
+                        View Payslip
+                    </a>
+                <?php } ?>
+                <?php if (!empty($slip['download_url'])) { ?>
+                    <a href="<?php echo $this->escape($slip['download_url']); ?>" target="_blank" rel="noopener"
+                       style="background:#047857; color:#fff; padding:8px 16px; border-radius:4px; text-decoration:none; font-size:13px; font-weight:600;">
+                        Download PDF
+                    </a>
+                <?php } ?>
+            </div>
+        </div>
+    <?php } ?>
+
+    <script type="text/javascript">
+    (function() {
+        var searchInput = document.getElementById('payslip-month-search');
+        var selectEl = document.getElementById('payslip-month-select');
+        var countEl = document.getElementById('payslip-match-count');
+        var noMatchEl = document.getElementById('payslip-no-match');
+        var cards = document.querySelectorAll('.payslip-period-card');
+
+        function showCard(index) {
+            for (var i = 0; i < cards.length; i++) {
+                var cardIdx = cards[i].getAttribute('data-index');
+                cards[i].style.display = (index !== '' && cardIdx === String(index)) ? 'block' : 'none';
+            }
+        }
+
+        if (selectEl) {
+            selectEl.addEventListener('change', function() {
+                showCard(this.value);
+            });
+        }
+
+        if (searchInput && selectEl) {
+            searchInput.addEventListener('input', function() {
+                var term = (this.value || '').toLowerCase().trim();
+                var options = selectEl.options;
+                var visibleCount = 0;
+                var firstVisibleValue = '';
+
+                for (var i = 0; i < options.length; i++) {
+                    var hay = options[i].getAttribute('data-search') || '';
+                    var match = (term === '' || hay.indexOf(term) !== -1);
+                    options[i].hidden = !match;
+                    options[i].disabled = !match;
+                    if (match) {
+                        visibleCount++;
+                        if (firstVisibleValue === '') {
+                            firstVisibleValue = options[i].value;
+                        }
+                    }
+                }
+
+                if (countEl) {
+                    countEl.textContent = String(visibleCount);
+                }
+
+                if (visibleCount === 0) {
+                    if (noMatchEl) noMatchEl.style.display = 'block';
+                    showCard('');
+                } else {
+                    if (noMatchEl) noMatchEl.style.display = 'none';
+                    var currentOpt = selectEl.options[selectEl.selectedIndex];
+                    if (!currentOpt || currentOpt.hidden) {
+                        selectEl.value = firstVisibleValue;
+                    }
+                    showCard(selectEl.value);
+                }
+            });
+        }
+    })();
+    </script>
+<?php } ?>

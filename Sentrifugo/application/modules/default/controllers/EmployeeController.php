@@ -906,11 +906,15 @@ class Default_EmployeeController extends Zend_Controller_Action
 		}
 		if(!empty($candidateid))
 		{
-			$employeeform->modeofentry->setValue('Interview');
-			$cand_data = $candidate_model ->getCandidateById($candidateid);
-			$employeeform->disp_requi->setValue($cand_data['requisition_code']);
-			$employeeform->rccandidatename->setValue($candidateid);
-			$this->view->candidateid = $candidateid;
+			$cand_data = $candidate_model->getCandidateById($candidateid);
+			if (!empty($cand_data) && strtolower(trim((string) ($cand_data['cand_status'] ?? ''))) === 'selected') {
+				$employeeform->modeofentry->setValue('Interview');
+				$employeeform->disp_requi->setValue($cand_data['requisition_code']);
+				$employeeform->rccandidatename->setValue($candidateid);
+				$this->view->candidateid = $candidateid;
+			} else {
+				$msgarray['rccandidatename'] = 'Only Selected/approved candidates can be added as employees.';
+			}
 		}
 		$referedby_options = $user_model->getRefferedByForUsers();
 
@@ -1014,6 +1018,8 @@ class Default_EmployeeController extends Zend_Controller_Action
 			}
 
 		}
+
+		$this->populatePayrollOnboardingOptions($employeeform);
 
 		$employeeform->setAttrib('action',BASE_URL.'employee/add');
 		$this->view->form = $employeeform;
@@ -1186,7 +1192,16 @@ class Default_EmployeeController extends Zend_Controller_Action
 								}
 							}
 
+							$this->populatePayrollOnboardingOptions($employeeform);
+
 							$employeeform->populate($data);
+							$employeeform->setDefault('ssnit_no', $data['ssnit_no'] ?? '');
+							$employeeform->setDefault('tin_number', $data['tin_number'] ?? '');
+							$employeeform->setDefault('ghana_card_number', $data['ghana_card_number'] ?? '');
+							$employeeform->setDefault('payment_method', !empty($data['payment_method']) ? $data['payment_method'] : 'cash');
+							$employeeform->setDefault('salary_type', !empty($data['salary_type']) ? $data['salary_type'] : 'custom');
+							$employeeform->setDefault('salary_group_code', $data['salary_group_code'] ?? '');
+							$employeeform->setDefault('custom_salary', $data['custom_salary'] ?? '');
 							//splitting employee id
 							$employeeId = !empty($data['employeeId'])?$data['employeeId']:'';
 							$identity_code_model = new Default_Model_Identitycodes();
@@ -1322,7 +1337,7 @@ class Default_EmployeeController extends Zend_Controller_Action
 		}
 	}
 	
-public function editappraisal($id,$performanceflag,$ff_flag)
+   public function editappraisal($id,$performanceflag,$ff_flag)
 	{	
 		$auth = Zend_Auth::getInstance();
      	if($auth->hasIdentity()){
@@ -1827,6 +1842,13 @@ public function editappraisal($id,$performanceflag,$ff_flag)
 		$office_faxnumber = $this->_request->getParam('office_faxnumber',null);
 		$date_of_joining = $this->_request->getParam('date_of_joining',null);
 		$date_of_joining = sapp_Global::change_date($date_of_joining,'database');
+		$ssnit_no = $this->_request->getParam('ssnit_no',null);
+		$tin_number = $this->_request->getParam('tin_number',null);
+		$ghana_card_number = $this->_request->getParam('ghana_card_number',null);
+		$payment_method = $this->_request->getParam('payment_method',null);
+		$salary_type = $this->_request->getParam('salary_type',null);
+		$salary_group_code = $this->_request->getParam('salary_group_code',null);
+		$custom_salary = $this->_request->getParam('custom_salary',null);
 		$emp_id = '';
 		$employeeNumId = trim($this->_getParam('employeeNumId',null));
 		//employee id
@@ -1876,6 +1898,11 @@ public function editappraisal($id,$performanceflag,$ff_flag)
 			// error_log("SENTRIFUGO FORM ERRORS: " . print_r($employeeform->getMessages(), true));
 			// error_log("SENTRIFUGO MSGARRAY ERRORS: " . print_r($msgarray, true));
 		// --- END DEBUG ---
+
+		if ($emp_identity_code != '' && $employeeNumId === '') {
+			$msgarray['employeeNumId'] = 'Please enter the Employee Id.';
+			$errorflag = 'false';
+		}
 
 		if($employeeform->isValid($this->_request->getPost()) && $errorflag == 'true')
 		{
@@ -1939,6 +1966,28 @@ public function editappraisal($id,$performanceflag,$ff_flag)
 					$lastname = $cand_data['candidate_lastname'];
 				}
 			}	
+
+			// Task 7: Block unapproved/unselected recruitment candidates from becoming employees or syncing to Payroll
+			if (empty($id) && $modeofentry !== 'Direct') {
+				$candRow = !empty($rccandidatename) ? $candidate_model->getCandidateById($rccandidatename) : null;
+				$candStatus = strtolower(trim((string) ($candRow['cand_status'] ?? '')));
+				if (empty($candRow) || !in_array($candStatus, array('selected', 'recruited'), true)) {
+					$msgarray['rccandidatename'] = 'Only approved (Selected) candidates can be confirmed as employees and sent to Payroll.';
+					return $msgarray;
+				}
+			}
+
+			// Task 8: Capture previous employeeId from DB before updating main_users
+			$previousEmpCode = null;
+			if (!empty($id)) {
+				$existingUserId = !empty($user_id) ? (int) $user_id : (int) $id;
+				$prevUserRow = $usersModel->getUserDataById($existingUserId);
+				if (!empty($prevUserRow['employeeId'])) {
+					$previousEmpCode = trim((string) $prevUserRow['employeeId']);
+				}
+			}
+
+
 			$trDb = Zend_Db_Table::getDefaultAdapter();
 			// starting transaction
 			$trDb->beginTransaction();
@@ -2009,6 +2058,13 @@ public function editappraisal($id,$performanceflag,$ff_flag)
                                 'date_of_joining'=>$date_of_joining,
                                 'date_of_leaving'=>($date_of_leaving!=''?$date_of_leaving:NULL),
                                 'years_exp'=>($years_exp=='')?null:$years_exp,
+								'ssnit_no'=>($ssnit_no!=''?trim((string)$ssnit_no):NULL),
+                                'tin_number'=>($tin_number!=''?trim((string)$tin_number):NULL),
+                                'ghana_card_number'=>($ghana_card_number!=''?trim((string)$ghana_card_number):NULL),
+                                'payment_method'=>($payment_method!=''?$payment_method:'cash'),
+                                'salary_type'=>($salary_type!=''?$salary_type:'custom'),
+                                'salary_group_code'=>($salary_type==='salaryGroup' && $salary_group_code!=''?$salary_group_code:NULL),
+                                'custom_salary'=>($custom_salary!=='' && $custom_salary!==null?(float)$custom_salary:0.00),
                                 'modifiedby'=>$loginUserId,
                                 'modifieddate'=>gmdate("Y-m-d H:i:s")
 							);
@@ -2115,7 +2171,8 @@ public function editappraisal($id,$performanceflag,$ff_flag)
 				// --- NOSMAY PAYROLL GATEWAY (SYNC BEFORE COMMIT) ---
 				$syncResult = Default_Model_NosmayPayrollClient::syncEmployeeByUserId(
 					$user_id,
-					($id == '') ? $emppassword : null
+					($id == '') ? $emppassword : null,
+					$previousEmpCode
 				);
 
 				if (!$syncResult['success']) {
@@ -2203,6 +2260,7 @@ public function editappraisal($id,$performanceflag,$ff_flag)
 			return $msgarray;
 		}
 	}
+
     public function send_requi_mail($id,$requi_model,$user_model,$loginUserId)
     {
         $requi_model->change_to_requisition_closed($id);                                
@@ -2944,6 +3002,27 @@ public function editappraisal($id,$performanceflag,$ff_flag)
     	
     	$userdetails = $employeeModel->getEmp_from_summary($userid);
     	$this->view->userdetails = $userdetails;
+    }
+
+	private function populatePayrollOnboardingOptions($employeeform)
+    {
+        $opts = Default_Model_NosmayPayrollClient::getOnboardingOptions();
+
+        $employeeform->payment_method->clearMultiOptions();
+        foreach ($opts['payment_methods'] as $pm) {
+            $employeeform->payment_method->addMultiOption($pm['value'], $pm['label']);
+        }
+
+        $salaryGroupAmounts = array();
+        $employeeform->salary_group_code->clearMultiOptions();
+        $employeeform->salary_group_code->addMultiOption('', 'Select Salary Group');
+        foreach ($opts['salary_groups'] as $sg) {
+            $amtFormatted = number_format((float) $sg['salary_amount'], 2);
+            $employeeform->salary_group_code->addMultiOption($sg['code'], $sg['name'] . ' (GHS ' . $amtFormatted . ')');
+            $salaryGroupAmounts[$sg['code']] = (float) $sg['salary_amount'];
+        }
+
+        $this->view->salaryGroupAmounts = $salaryGroupAmounts;
     }
         
 }//end of class

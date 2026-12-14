@@ -1,5 +1,14 @@
+<?php
+$sal = (!empty($this->payrollSalary) && is_array($this->payrollSalary)) ? $this->payrollSalary : array();
+$hasApprovedPayroll = !empty($sal) && strtolower(trim((string) ($sal['period_status'] ?? ''))) === 'approved';
+$approvedRemunerations = $hasApprovedPayroll && !empty($this->payrollRemunerations)
+    ? array_values(array_filter($this->payrollRemunerations, function ($rem) {
+        return in_array(strtolower(trim((string) ($rem['status'] ?? ''))), array('posted', 'approved'), true);
+    }))
+    : array();
+?>
 <h3 style="margin:0 0 12px 0; font-size:15px; font-weight:600; color:#333;">
-    Payroll Remunerations (Earnings &amp; Deductions List)
+    Payroll Remunerations (Approved Earnings &amp; Deductions List)
 </h3>
 
 <?php if (!empty($this->payrollCompError)) { ?>
@@ -7,10 +16,10 @@
         <div class="style-1-icon info"></div>
         <?php echo $this->escape($this->payrollCompError); ?>
     </div>
-<?php } elseif (empty($this->payrollRemunerations)) { ?>
+<?php } elseif (!$hasApprovedPayroll || empty($approvedRemunerations)) { ?>
     <div class="ml-alert-1-info m1-info-set">
         <div class="style-1-icon info"></div>
-        No earnings or deductions are assigned to this employee in Payroll yet.
+        No approved remuneration details are available from Payroll yet.
     </div>
 <?php } else { ?>
     <div class="new-grid-table" style="overflow-x:auto;">
@@ -28,7 +37,7 @@
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($this->payrollRemunerations as $rem) {
+                <?php foreach ($approvedRemunerations as $rem) {
                     $isDed = (($rem['raw_type'] ?? '') === 'deduction');
                 ?>
                     <tr style="border-bottom:1px solid #eee;">

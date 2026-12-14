@@ -19,7 +19,7 @@ class Default_Model_NosmayPayrollClient
             return $envUrl;
         }
         $opts = self::getOptions();
-        // return !empty($opts['api']['url']) ? $opts['api']['url'] : 'http://host.docker.internal:8000/api/v1/sync/employee';
+         //return !empty($opts['api']['url']) ? $opts['api']['url'] : 'http://host.docker.internal:8000/api/v1/sync/employee';
         return !empty($opts['api']['url'])
             ? $opts['api']['url']
             : 'https://payroll.nosmay.biz/api/v1/sync/employee';
@@ -66,7 +66,18 @@ class Default_Model_NosmayPayrollClient
             'business_unit'      => !empty($employeeData['business_unit']) ? $employeeData['business_unit'] : null,
             'business_unit_code' => !empty($employeeData['business_unit_code']) ? $employeeData['business_unit_code'] : null,
             'status'             => !empty($employeeData['status']) ? $employeeData['status'] : 'active',
+            'ssnit_no'           => !empty($employeeData['ssnit_no']) ? $employeeData['ssnit_no'] : null,
+            'tin_number'         => !empty($employeeData['tin_number']) ? $employeeData['tin_number'] : null,
+            'ghana_card_number'  => !empty($employeeData['ghana_card_number']) ? $employeeData['ghana_card_number'] : null,
+            'payment_method'     => !empty($employeeData['payment_method']) ? $employeeData['payment_method'] : null,
+            'salary_type'        => !empty($employeeData['salary_type']) ? $employeeData['salary_type'] : null,
+            'salary_group_code'  => !empty($employeeData['salary_group_code']) ? $employeeData['salary_group_code'] : null,
+            'custom_salary'      => isset($employeeData['custom_salary']) && $employeeData['custom_salary'] !== '' ? (float) $employeeData['custom_salary'] : null,
         );
+
+        if (!empty($employeeData['old_emp_code']) && $employeeData['old_emp_code'] !== $empCode) {
+            $payloadArray['old_emp_code'] = $employeeData['old_emp_code'];
+        }
 
         // Only send password when explicitly provided (initial creation)
         if (!empty($employeeData['password'])) {
@@ -126,8 +137,9 @@ class Default_Model_NosmayPayrollClient
 
     /**
      * Fetch the full authoritative employee master record from Sentrifugo DB and sync to Payroll.
+     * Blocks recruitment candidates and unconfirmed users who do not yet have an official employee record.
      */
-    public static function syncEmployeeByUserId($userId, $plainPassword = null)
+    public static function syncEmployeeByUserId($userId, $plainPassword = null, $oldEmpCode = null)
     {
         $userId = (int) $userId;
         if ($userId <= 0) {
@@ -146,9 +158,20 @@ class Default_Model_NosmayPayrollClient
                     u.emailaddress,
                     u.contactnumber,
                     u.isactive,
+                    u.userstatus,
+                    u.modeofentry,
+                    u.rccandidatename,
                     u.selecteddate,
+                    e.id AS employee_row_id,
                     e.date_of_joining,
                     e.office_number,
+                    e.ssnit_no, 
+                    e.tin_number, 
+                    e.ghana_card_number, 
+                    e.payment_method, 
+                    e.salary_type, 
+                    e.salary_group_code, 
+                    e.custom_salary
                     p.prefix AS prefix_name,
                     d.deptname AS department_name,
                     d.deptcode AS department_code,
@@ -160,9 +183,12 @@ class Default_Model_NosmayPayrollClient
                     g.gendername AS gender_name,
                     pd.dob AS emp_dob,
                     cd.current_streetaddress,
-                    cd.perm_streetaddress
+                    cd.perm_streetaddress,
+                    cand.cand_status AS candidate_status,
+                    cand.isactive AS candidate_isactive
                 FROM main_users u
-                LEFT JOIN main_employees e ON e.user_id = u.id
+                INNER JOIN main_employees e ON e.user_id = u.id
+                LEFT JOIN main_candidatedetails cand ON cand.id = u.rccandidatename
                 LEFT JOIN main_prefix p ON p.id = e.prefix_id
                 LEFT JOIN main_departments d ON d.id = e.department_id
                 LEFT JOIN main_businessunits bu ON bu.id = e.businessunit_id
@@ -176,12 +202,34 @@ class Default_Model_NosmayPayrollClient
                 array($userId)
             );
 
-            if (empty($row) || empty($row['employeeId'])) {
+            if (empty($row) || empty($row['employeeId']) || empty($row['employee_row_id'])) {
                 return array(
                     'success' => false,
                     'status'  => 'skipped',
-                    'message' => 'Employee record or employeeId not found for user ' . $userId
+                    'message' => 'Confirmed employee record or employeeId not found for user ' . $userId
                 );
+            }
+
+            // Task 7 Guard: Only confirmed employees (userstatus = 'old') can sync
+            if (strtolower(trim((string) $row['userstatus'])) !== 'old') {
+                return array(
+                    'success' => false,
+                    'status'  => 'skipped_unconfirmed',
+                    'message' => 'Employee is not yet confirmed and cannot be synced to Payroll.'
+                );
+            }
+
+            // Task 7 Guard: If created from recruitment, candidate must be Selected or Recruited
+            if (!empty($row['rccandidatename']) && (int) $row['rccandidatename'] > 0) {
+                $candStatus = strtolower(trim((string) ($row['candidate_status'] ?? '')));
+                $candActive = (int) ($row['candidate_isactive'] ?? 0);
+                if ($candActive !== 1 || !in_array($candStatus, array('selected', 'recruited'), true)) {
+                    return array(
+                        'success' => false,
+                        'status'  => 'skipped_candidate',
+                        'message' => 'Recruitment candidate must be approved/selected before syncing to Payroll.'
+                    );
+                }
             }
 
             $firstname = trim((string) $row['firstname']);
@@ -203,6 +251,7 @@ class Default_Model_NosmayPayrollClient
 
             return self::syncEmployee(array(
                 'employeeId'         => $row['employeeId'],
+                'old_emp_code'       => (!empty($oldEmpCode) && $oldEmpCode !== $row['employeeId']) ? $oldEmpCode : null,
                 'firstname'          => $firstname,
                 'lastname'           => $lastname,
                 'title'              => $row['prefix_name'],
@@ -221,6 +270,13 @@ class Default_Model_NosmayPayrollClient
                 'business_unit_code' => $row['business_unit_code'],
                 'status'             => ((int) $row['isactive'] === 1) ? 'active' : 'inactive',
                 'password'           => $plainPassword,
+                'ssnit_no'           => !empty($row['ssnit_no']) ? $row['ssnit_no'] : null,
+                'tin_number'         => !empty($row['tin_number']) ? $row['tin_number'] : null,
+                'ghana_card_number'  => !empty($row['ghana_card_number']) ? $row['ghana_card_number'] : null,
+                'payment_method'     => !empty($row['payment_method']) ? $row['payment_method'] : null,
+                'salary_type'        => !empty($row['salary_type']) ? $row['salary_type'] : null,
+                'salary_group_code'  => !empty($row['salary_group_code']) ? $row['salary_group_code'] : null,
+                'custom_salary'      => isset($row['custom_salary']) && $row['custom_salary'] !== '' ? (float) $row['custom_salary'] : null
             ));
         } catch (Exception $e) {
             error_log('NosmayPayrollClient::syncEmployeeByUserId error: ' . $e->getMessage());
@@ -565,6 +621,51 @@ class Default_Model_NosmayPayrollClient
         return array(
             'success' => false,
             'message' => isset($decoded['message']) ? $decoded['message'] : ('Payroll error (HTTP ' . $httpCode . ')'),
+        );
+    }
+
+    public static function getOnboardingOptions()
+    {
+        $fallback = array(
+            'success' => false,
+            'payment_methods' => array(
+                array('value' => 'cash', 'label' => 'Cash'),
+                array('value' => 'bank', 'label' => 'Bank'),
+                array('value' => 'cheque', 'label' => 'Cheque'),
+                array('value' => 'mobile_money', 'label' => 'Mobile Money'),
+            ),
+            'salary_groups' => array(),
+        );
+
+        $url = str_replace('sync/employee', 'onboarding-options', self::getApiUrl());
+
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'X-Sentrifugo-Key: ' . self::getApiKey(),
+            'Accept: application/json',
+        ));
+        curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if ($curlError || $httpCode < 200 || $httpCode >= 300) {
+            return $fallback;
+        }
+
+        $decoded = json_decode($response, true);
+        if (!is_array($decoded)) {
+            return $fallback;
+        }
+
+        return array(
+            'success'         => true,
+            'payment_methods' => !empty($decoded['payment_methods']) ? $decoded['payment_methods'] : $fallback['payment_methods'],
+            'salary_groups'   => isset($decoded['salary_groups']) && is_array($decoded['salary_groups']) ? $decoded['salary_groups'] : array(),
         );
     }
 }

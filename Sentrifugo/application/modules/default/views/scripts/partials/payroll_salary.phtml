@@ -1,6 +1,15 @@
+<?php
+$sal = (!empty($this->payrollSalary) && is_array($this->payrollSalary)) ? $this->payrollSalary : array();
+$isApprovedSalary = !empty($sal) && strtolower(trim((string) ($sal['period_status'] ?? ''))) === 'approved';
+$nonZeroDeductions = $isApprovedSalary
+    ? array_values(array_filter($sal['deductions'] ?? array(), function ($ded) {
+        return round((float) ($ded['amount'] ?? 0), 2) > 0;
+    }))
+    : array();
+?>
 <div style="margin-top:18px; clear:both;">
     <h3 style="margin:0 0 10px 0; font-size:15px; font-weight:600; color:#333;">
-        Payroll Salary Breakdown (Earnings &amp; Deductions)
+        Payroll Salary Breakdown (Approved Earnings &amp; Deductions)
     </h3>
 
     <?php if (!empty($this->payrollCompError)) { ?>
@@ -8,17 +17,16 @@
             <div class="style-1-icon info"></div>
             <?php echo $this->escape($this->payrollCompError); ?>
         </div>
-    <?php } elseif (empty($this->payrollSalary)) { ?>
+    <?php } elseif (!$isApprovedSalary) { ?>
         <div class="ml-alert-1-info m1-info-set">
             <div class="style-1-icon info"></div>
-            No salary breakdown available from Payroll yet.
+            No approved salary breakdown is available from Payroll yet.
         </div>
     <?php } else {
-        $sal = $this->payrollSalary;
         $empInfo = !empty($this->payrollEmpInfo) ? $this->payrollEmpInfo : array();
     ?>
         <div style="margin-bottom:10px; font-size:12px; color:#555;">
-            <strong>Source Period:</strong> <?php echo $this->escape($sal['period_label'] ?? 'Current'); ?>
+            <strong>Approved Period:</strong> <?php echo $this->escape($sal['period_label'] ?? ''); ?>
             <?php if (!empty($empInfo['salary_group'])) { ?>
                 &nbsp;|&nbsp; <strong>Salary Group:</strong> <?php echo $this->escape($empInfo['salary_group']); ?>
             <?php } ?>
@@ -66,12 +74,12 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if (empty($sal['deductions'])) { ?>
+                        <?php if (empty($nonZeroDeductions)) { ?>
                             <tr style="border-bottom:1px solid #eee;">
                                 <td colspan="2" style="padding:8px 10px; color:#777;">No deductions.</td>
                             </tr>
                         <?php } else {
-                            foreach ($sal['deductions'] as $ded) { ?>
+                            foreach ($nonZeroDeductions as $ded) { ?>
                             <tr style="border-bottom:1px solid #eee;">
                                 <td style="padding:8px 10px;"><?php echo $this->escape($ded['description'] ?? ''); ?></td>
                                 <td style="padding:8px 10px; text-align:right;">GH&#8373; <?php echo number_format((float) ($ded['amount'] ?? 0), 2); ?></td>

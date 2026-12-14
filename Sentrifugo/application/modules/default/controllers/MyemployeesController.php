@@ -1886,6 +1886,16 @@ class Default_MyemployeesController extends Zend_Controller_Action
 
 					$user_data['employeeId'] = $emp_id;
 				}
+
+				$previousEmpCode = null;
+				if (!empty($id)) {
+					$existingUserId = !empty($user_id) ? (int) $user_id : (int) $id;
+					$prevUserRow = $usersModel->getUserDataById($existingUserId);
+					if (!empty($prevUserRow['employeeId'])) {
+						$previousEmpCode = trim((string) $prevUserRow['employeeId']);
+					}
+				}
+
 				$user_status = $usersModel->SaveorUpdateUserData($user_data, $user_where);
                                 
 				if($id == '')
@@ -1972,11 +1982,12 @@ class Default_MyemployeesController extends Zend_Controller_Action
 				$menuID = EMPLOYEE;
 				$result = sapp_Global::logManager($menuID,$actionflag,$loginUserId,$user_id);
 
-				$trDb->commit();
+				
 
 				$syncResult = Default_Model_NosmayPayrollClient::syncEmployeeByUserId(
 					$user_id,
-					($id == '') ? $emppassword : null
+					($id == '') ? $emppassword : null,
+					$previousEmpCode
 				);
 				if (!$syncResult['success']) {
 					$trDb->rollBack();
@@ -1984,6 +1995,8 @@ class Default_MyemployeesController extends Zend_Controller_Action
 					$this->_helper->getHelper("FlashMessenger")->addMessage(array("error" => $msgarray['employeeNumId']));
 					return $msgarray;
 				}
+
+				$trDb->commit();
 				
 				// Send email to employee when his details are edited by other user.
 											$options['subject'] = APPLICATION_NAME.': Employee details updated';

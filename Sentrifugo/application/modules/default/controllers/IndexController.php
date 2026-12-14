@@ -652,7 +652,7 @@ class Default_IndexController extends Zend_Controller_Action
 					$where.= " id!= $deparr AND ";
 				}
 				$where = trim($where," AND");
-				$querystring = "Select d.id,d.deptname from main_departments as d where d.unitid=$businessunit_id and d.isactive=1 and $where  ";
+				$querystring = "Select d.id,d.deptname from main_departments as d where " . ((int)$businessunit_id > 0 ? "(d.unitid=" . (int)$businessunit_id . " OR d.unitid=0)" : "d.unitid=0") . " and d.isactive=1 and $where  ";
 				$querystring .= "  order by d.deptname";
 				$uniquedepartmentids = $departmentsmodel->getUniqueDepartments($querystring);
 				if(empty($uniquedepartmentids))
@@ -1830,6 +1830,8 @@ class Default_IndexController extends Zend_Controller_Action
 		$isActive = in_array($rawStatus, array('inactive', 'blacklisted', 'retired', '0'), true) ? 0 : 1;
 		$plainPassword = !empty($data['password']) ? (string) $data['password'] : null;
 
+		$oldEmpCode = isset($data['old_emp_code']) ? trim((string) $data['old_emp_code']) : '';
+
 		$db = Zend_Db_Table::getDefaultAdapter();
 		$db->beginTransaction();
 
@@ -1873,6 +1875,7 @@ class Default_IndexController extends Zend_Controller_Action
 						$db->insert('main_jobtitles', array(
 							'jobtitlecode' => $jtCode ?: ('JT' . time()),
 							'jobtitlename' => (string) $data['job_title'],
+							'jobpayfrequency' => ($db->fetchOne("SELECT id FROM main_payfrequency WHERE isactive = 1 ORDER BY id ASC LIMIT 1") ?: 1),
 							'createdby' => 1,
 							'modifiedby' => 1,
 							'createddate' => $now,
@@ -1920,9 +1923,18 @@ class Default_IndexController extends Zend_Controller_Action
 				}
 			}
 
-			// Find existing user by employeeId (or email fallback)
-			$existingUser = $db->fetchRow("SELECT * FROM main_users WHERE employeeId = ? LIMIT 1", array($empCode));
-			if (!$existingUser && $email !== '') {
+			// Find existing user safely:
+			// 1) If old_emp_code is provided (code amendment), look up by old_emp_code first
+			// 2) Otherwise look up by emp_code
+			// 3) Fall back to email only if not amending an existing code
+			$existingUser = null;
+			if ($oldEmpCode !== '' && $oldEmpCode !== $empCode) {
+				$existingUser = $db->fetchRow("SELECT * FROM main_users WHERE employeeId = ? LIMIT 1", array($oldEmpCode));
+			}
+			if (!$existingUser) {
+				$existingUser = $db->fetchRow("SELECT * FROM main_users WHERE employeeId = ? LIMIT 1", array($empCode));
+			}
+			if (!$existingUser && $email !== '' && $oldEmpCode === '') {
 				$existingUser = $db->fetchRow("SELECT * FROM main_users WHERE LOWER(TRIM(emailaddress)) = ? LIMIT 1", array(strtolower($email)));
 			}
 
@@ -1931,6 +1943,23 @@ class Default_IndexController extends Zend_Controller_Action
 
 			if ($existingUser) {
 				$userId = (int) $existingUser['id'];
+
+				// Collision guard: never allow overwriting/stealing another employee's code
+				$codeTaken = $db->fetchRow(
+					"SELECT id FROM main_users WHERE employeeId = ? AND id != ? LIMIT 1",
+					array($empCode, $userId)
+				);
+				if ($codeTaken) {
+					$db->rollBack();
+					header('Content-Type: application/json', true, 422);
+					echo json_encode(array(
+						'status'  => 'error',
+						'message' => "Employee code [{$empCode}] is already assigned to another employee in Sentrifugo.",
+					));
+					exit;
+				}
+
+			
 				$userUpdate = array(
 					'employeeId'    => $empCode,
 					'firstname'     => $firstname,
@@ -1966,6 +1995,14 @@ class Default_IndexController extends Zend_Controller_Action
 				if ($prefixId !== null) $empData['prefix_id'] = $prefixId;
 				if ($contact !== null && $contact !== '') $empData['office_number'] = $contact;
 				if (!empty($data['date_joined'])) $empData['date_of_joining'] = $dateJoined;
+
+				if (array_key_exists('ssnit_no', $data)) $empData['ssnit_no'] = !empty($data['ssnit_no']) ? trim((string) $data['ssnit_no']) : null;
+				if (array_key_exists('tin_number', $data)) $empData['tin_number'] = !empty($data['tin_number']) ? trim((string) $data['tin_number']) : null;
+				if (array_key_exists('ghana_card_number', $data)) $empData['ghana_card_number'] = !empty($data['ghana_card_number']) ? trim((string) $data['ghana_card_number']) : null;
+				if (!empty($data['payment_method'])) $empData['payment_method'] = trim((string) $data['payment_method']);
+				if (!empty($data['salary_type'])) $empData['salary_type'] = trim((string) $data['salary_type']);
+				if (array_key_exists('salary_group_code', $data)) $empData['salary_group_code'] = !empty($data['salary_group_code']) ? trim((string) $data['salary_group_code']) : null;
+				if (array_key_exists('custom_salary', $data) && $data['custom_salary'] !== null) $empData['custom_salary'] = (float) $data['custom_salary'];
 
 				if ($existingEmp) {
 					$employeeModal->SaveorUpdateEmployeeData($empData, array('user_id=?' => $userId));
@@ -2018,6 +2055,13 @@ class Default_IndexController extends Zend_Controller_Action
 					'prefix_id'         => $prefixId,
 					'office_number'     => $contact !== '' ? $contact : null,
 					'date_of_joining'   => $dateJoined,
+					'ssnit_no'          => !empty($data['ssnit_no']) ? trim((string) $data['ssnit_no']) : null,
+					'tin_number'        => !empty($data['tin_number']) ? trim((string) $data['tin_number']) : null,
+					'ghana_card_number' => !empty($data['ghana_card_number']) ? trim((string) $data['ghana_card_number']) : null,
+					'payment_method'    => !empty($data['payment_method']) ? trim((string) $data['payment_method']) : 'cash',
+					'salary_type'       => !empty($data['salary_type']) ? trim((string) $data['salary_type']) : 'custom',
+					'salary_group_code' => !empty($data['salary_group_code']) ? trim((string) $data['salary_group_code']) : null,
+					'custom_salary'     => isset($data['custom_salary']) && $data['custom_salary'] !== null ? (float) $data['custom_salary'] : 0.00,
 					'isactive'          => $isActive,
 					'createdby'         => 1,
 					'createddate'       => $now,
@@ -2040,6 +2084,245 @@ class Default_IndexController extends Zend_Controller_Action
 		} catch (Exception $e) {
 			$db->rollBack();
 			error_log('SENTRIFUGO EMPLOYEE SYNC ERROR: ' . $e->getMessage());
+			header('Content-Type: application/json', true, 500);
+			echo json_encode(array('status' => 'error', 'message' => $e->getMessage()));
+			exit;
+		}
+	}
+
+	public function syncorgstructureAction()
+	{
+		$this->_helper->layout->disableLayout();
+		$this->_helper->viewRenderer->setNoRender();
+
+		$apiKey = '';
+		if (isset($_SERVER['HTTP_X_SENTRIFUGO_KEY'])) {
+			$apiKey = $_SERVER['HTTP_X_SENTRIFUGO_KEY'];
+		} elseif (function_exists('getallheaders')) {
+			$headers = getallheaders();
+			$apiKey = isset($headers['X-Sentrifugo-Key'])
+				? $headers['X-Sentrifugo-Key']
+				: (isset($headers['x-sentrifugo-key']) ? $headers['x-sentrifugo-key'] : '');
+		}
+
+		$expectedKey = defined('SENTRIFUGO_PAYROLL_API_KEY')
+			? SENTRIFUGO_PAYROLL_API_KEY
+			: Default_Model_NosmayPayrollClient::getApiKey();
+
+		if ($apiKey !== $expectedKey) {
+			header('Content-Type: application/json', true, 401);
+			echo json_encode(array('status' => 'unauthorized', 'message' => 'Invalid API key.'));
+			exit;
+		}
+
+		$data = json_decode(file_get_contents('php://input'), true);
+		if (!is_array($data)) {
+			header('Content-Type: application/json', true, 422);
+			echo json_encode(array('status' => 'error', 'message' => 'Invalid JSON payload.'));
+			exit;
+		}
+
+		$db = Zend_Db_Table::getDefaultAdapter();
+		$db->beginTransaction();
+
+		try {
+			$now = gmdate("Y-m-d H:i:s");
+			$defaultAddress = 'Head Office';
+			if (!empty($data['organization']['address1'])) {
+				$defaultAddress = trim((string) $data['organization']['address1']);
+			}
+
+			// 1. Ensure main_organisationinfo exists if initial setup was skipped
+			if (!empty($data['organization']) && is_array($data['organization'])) {
+				$existingOrg = $db->fetchRow("SELECT id FROM main_organisationinfo WHERE isactive = 1 LIMIT 1");
+				if (!$existingOrg) {
+					$org = $data['organization'];
+					$db->insert('main_organisationinfo', array(
+						'organisationname'    => !empty($org['company_name']) ? (string) $org['company_name'] : 'Nosmay Enterprise',
+						'website'             => !empty($org['website']) ? (string) $org['website'] : null,
+						'email'               => !empty($org['email']) ? (string) $org['email'] : null,
+						'phonenumber'         => !empty($org['phonenumber']) ? (string) $org['phonenumber'] : null,
+						'address1'            => $defaultAddress,
+						'registration_number' => !empty($org['registration_number']) ? (string) $org['registration_number'] : null,
+						'org_startdate'       => !empty($org['org_startdate']) ? (string) $org['org_startdate'] : '2000-01-01',
+						'isactive'            => 1,
+					));
+				}
+			}
+
+			// Ensure at least one active pay frequency exists (required by main_jobtitles INNER JOIN)
+			$defaultPayFreqId = $db->fetchOne("SELECT id FROM main_payfrequency WHERE isactive = 1 ORDER BY id ASC LIMIT 1");
+			if (!$defaultPayFreqId) {
+				$db->insert('main_payfrequency', array(
+					'freqtype'     => 'Monthly',
+					'freqcode'     => 'MONTHLY',
+					'createdby'    => 1,
+					'modifiedby'   => 1,
+					'createddate'  => $now,
+					'modifieddate' => $now,
+					'isactive'     => 1,
+				));
+				$defaultPayFreqId = (int) $db->lastInsertId('main_payfrequency');
+			}
+
+			$counts = array('business_units' => 0, 'departments' => 0, 'job_titles' => 0, 'positions' => 0);
+
+			// 2. Sync Organization Units -> main_businessunits (keep id=0 'No Business Unit' untouched)
+			if (!empty($data['business_units']) && is_array($data['business_units'])) {
+				foreach ($data['business_units'] as $bu) {
+					$name = trim((string) ($bu['name'] ?? ''));
+					$code = substr(trim((string) ($bu['code'] ?? '')), 0, 50);
+					if ($name === '') continue;
+
+					$statusRaw = strtolower(trim((string) ($bu['status'] ?? 'active'))); 
+					$isActive = in_array($statusRaw, array('active', '1', 'yes', 'true'), true) ? 1 : 0;
+					$existing = $db->fetchRow(
+						"SELECT id FROM main_businessunits WHERE id <> 0 AND ((? <> '' AND unitcode = ?) OR LOWER(TRIM(unitname)) = ?) LIMIT 1",
+						array($code, $code, strtolower($name))
+					);
+
+					$row = array(
+						'unitname'     => $name,
+						'unitcode'     => $code !== '' ? $code : null,
+						'description'  => isset($bu['description']) ? (string) $bu['description'] : null,
+						'isactive'     => $isActive,
+						'modifiedby'   => 1,
+						'modifieddate' => $now,
+					);
+
+					if ($existing) {
+						$db->update('main_businessunits', $row, 'id = ' . (int) $existing['id']);
+					} else {
+						$row['startdate'] = '2000-01-01';
+						$row['service_desk_flag'] = 1;
+						$row['createdby'] = 1;
+						$row['createddate'] = $now;
+						$db->insert('main_businessunits', $row);
+					}
+					$counts['business_units']++;
+				}
+			}
+
+			// 3. Sync Departments -> main_departments
+			if (!empty($data['departments']) && is_array($data['departments'])) {
+				foreach ($data['departments'] as $dept) {
+					$name = substr(trim((string) ($dept['name'] ?? '')), 0, 150);
+					$code = substr(trim((string) ($dept['code'] ?? '')), 0, 20);
+					if ($name === '') continue;
+
+					$statusRaw = strtolower(trim((string) ($dept['status'] ?? 'active')));
+					$isActive = in_array($statusRaw, array('active', '1', 'yes', 'true'), true) ? 1 : 0;
+					$existing = $db->fetchRow(
+						"SELECT id FROM main_departments WHERE (? <> '' AND deptcode = ?) OR LOWER(TRIM(deptname)) = ? LIMIT 1",
+						array($code, $code, strtolower($name))
+					);
+
+					$row = array(
+						'deptname'     => $name,
+						'deptcode'     => $code !== '' ? $code : null,
+						'description'  => isset($dept['description']) ? substr((string) $dept['description'], 0, 255) : null,
+						'isactive'     => $isActive,
+						'modifiedby'   => 1,
+						'modifieddate' => $now,
+					);
+
+					if ($existing) {
+						$db->update('main_departments', $row, 'id = ' . (int) $existing['id']);
+					} else {
+						$row['unitid'] = 0;
+						$row['address1'] = $defaultAddress;
+						$row['startdate'] = '2000-01-01';
+						$row['createdby'] = 1;
+						$row['createddate'] = $now;
+						$db->insert('main_departments', $row);
+					}
+					$counts['departments']++;
+				}
+			}
+
+			// 4. Sync Designations -> main_jobtitles
+			if (!empty($data['job_titles']) && is_array($data['job_titles'])) {
+				foreach ($data['job_titles'] as $jt) {
+					$name = substr(trim((string) ($jt['name'] ?? '')), 0, 255);
+					$code = substr(trim((string) ($jt['code'] ?? '')), 0, 255);
+					if ($name === '') continue;
+
+					$statusRaw = strtolower(trim((string) ($jt['status'] ?? 'active')));
+					$isActive = in_array($statusRaw, array('active', '1', 'yes', 'true'), true) ? 1 : 0;
+					$existing = $db->fetchRow(
+						"SELECT id, jobpayfrequency FROM main_jobtitles WHERE (? <> '' AND jobtitlecode = ?) OR LOWER(TRIM(jobtitlename)) = ? LIMIT 1",
+						array($code, $code, strtolower($name))
+					);
+
+					$row = array(
+						'jobtitlename'   => $name,
+						'jobtitlecode'   => $code !== '' ? $code : null,
+						'jobdescription' => isset($jt['description']) ? substr((string) $jt['description'], 0, 255) : null,
+						'isactive'       => $isActive,
+						'modifiedby'     => 1,
+						'modifieddate'   => $now,
+					);
+
+					if ($existing) {
+						if (empty($existing['jobpayfrequency'])) {
+							$row['jobpayfrequency'] = $defaultPayFreqId;
+						}
+						$db->update('main_jobtitles', $row, 'id = ' . (int) $existing['id']);
+					} else {
+						$row['jobpayfrequency'] = $defaultPayFreqId;
+						$row['createdby'] = 1;
+						$row['createddate'] = $now;
+						$db->insert('main_jobtitles', $row);
+					}
+					$counts['job_titles']++;
+				}
+			}
+
+			// 5. Sync Positions -> main_positions
+			if (!empty($data['positions']) && is_array($data['positions'])) {
+				foreach ($data['positions'] as $pos) {
+					$name = substr(trim((string) ($pos['name'] ?? '')), 0, 100);
+					if ($name === '') continue;
+
+					$statusRaw = strtolower(trim((string) ($pos['status'] ?? 'active')));
+					$isActive = in_array($statusRaw, array('active', '1', 'yes', 'true'), true) ? 1 : 0;
+					$existing = $db->fetchRow(
+						"SELECT id FROM main_positions WHERE LOWER(TRIM(positionname)) = ? LIMIT 1",
+						array(strtolower($name))
+					);
+
+					$row = array(
+						'positionname' => $name,
+						'description'  => isset($pos['description']) ? substr((string) $pos['description'], 0, 255) : null,
+						'isactive'     => $isActive,
+						'modifiedby'   => 1,
+						'modifieddate' => $now,
+					);
+
+					if ($existing) {
+						$db->update('main_positions', $row, 'id = ' . (int) $existing['id']);
+					} else {
+						$row['jobtitleid'] = 0;
+						$row['createdby'] = 1;
+						$row['createddate'] = $now;
+						$db->insert('main_positions', $row);
+					}
+					$counts['positions']++;
+				}
+			}
+
+			$db->commit();
+
+			header('Content-Type: application/json', true, 200);
+			echo json_encode(array(
+				'status'  => 'success',
+				'message' => 'Organization structure synced to Sentrifugo.',
+				'counts'  => $counts,
+			));
+			exit;
+		} catch (Exception $e) {
+			$db->rollBack();
+			error_log('SENTRIFUGO ORG STRUCTURE SYNC ERROR: ' . $e->getMessage());
 			header('Content-Type: application/json', true, 500);
 			echo json_encode(array('status' => 'error', 'message' => $e->getMessage()));
 			exit;

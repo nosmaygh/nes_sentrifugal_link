@@ -2330,7 +2330,13 @@ class Default_MydetailsController extends Zend_Controller_Action
 							if (!empty($empdata)) {
 								$empCode = !empty($empdata[0]['employeeId']) ? $empdata[0]['employeeId'] : '';
 								$payrollResp = Default_Model_NosmayPayrollClient::getEmployeePayslips($empCode);
-								$this->view->payrollPayslips = $payrollResp['payslips'];
+								$approvedPayslips = array_values(array_filter(
+									isset($payrollResp['payslips']) && is_array($payrollResp['payslips']) ? $payrollResp['payslips'] : array(),
+									function ($slip) {
+										return strtolower(trim((string) ($slip['status'] ?? ''))) === 'approved';
+									}
+								));
+								$this->view->payrollPayslips = $approvedPayslips;
 								$this->view->payrollPayslipsError = $payrollResp['success'] ? '' : $payrollResp['message'];
 								$this->view->payrollPortalUrl = isset($payrollResp['portal_payslips_url']) ? $payrollResp['portal_payslips_url'] : '';
 								$this->view->id = $id;
@@ -2379,6 +2385,7 @@ class Default_MydetailsController extends Zend_Controller_Action
 								$empCode = !empty($empdata[0]['employeeId']) ? $empdata[0]['employeeId'] : '';
 								$compResp = Default_Model_NosmayPayrollClient::getEmployeeCompensation($empCode);
 								$this->view->payrollRemunerations = isset($compResp['remunerations']) ? $compResp['remunerations'] : array();
+								$this->view->payrollSalary = isset($compResp['salary']) ? $compResp['salary'] : array();
 								$this->view->payrollCompError = $compResp['success'] ? '' : $compResp['message'];
 								$this->view->id = $id;
 								$this->view->employeedata = $empdata[0];

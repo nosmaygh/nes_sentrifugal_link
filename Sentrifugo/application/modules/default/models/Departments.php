@@ -142,19 +142,22 @@ class Default_Model_Departments extends Zend_Db_Table_Abstract
 	
 	public function getDepartmentList($bussinessunitid)
 	{
-            if($bussinessunitid != '')
-            {
-	  $select = $this->select()
-						->setIntegrityCheck(false)
-						->from(array('d'=>'main_departments'),array('d.id','d.deptname'))
-					    ->where('d.unitid = '.$bussinessunitid.' AND d.isactive = 1')
-						->order('d.deptname');
-	
-		return $this->fetchAll($select)->toArray();
-            }
-            else 
-                return array();
-	
+		if ($bussinessunitid !== '' && $bussinessunitid !== null) {
+			$buId = (int) $bussinessunitid;
+			$where = $buId > 0
+				? '(d.unitid = ' . $buId . ' OR d.unitid = 0) AND d.isactive = 1'
+				: 'd.unitid = 0 AND d.isactive = 1';
+
+			$select = $this->select()
+				->setIntegrityCheck(false)
+				->from(array('d' => 'main_departments'), array('d.id', 'd.deptname'))
+				->where($where)
+				->order('d.deptname');
+
+			return $this->fetchAll($select)->toArray();
+		} else {
+			return array();
+		}
 	}
 	
 	public function checkCodeDuplicates($code,$id)

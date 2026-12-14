@@ -386,6 +386,44 @@ if(!empty($this->msgarray) && isset($this->msgarray))
 				   <span class="errors" id="errors-<?php echo $this->form->office_faxnumber->getId(); ?>"><?php echo $this->msgarray['office_faxnumber'];?></span>
 				<?php }?>
 				</div>
+
+                <div class="new-form-ui">
+				  <label><?php echo $this->form->ssnit_no->getLabel(); ?></label>
+				  <div class="division"><?php echo $this->form->ssnit_no; ?></div>
+				</div>
+
+				<div class="new-form-ui">
+				  <label><?php echo $this->form->tin_number->getLabel(); ?></label>
+				  <div class="division"><?php echo $this->form->tin_number; ?></div>
+				</div>
+
+				<div class="new-form-ui">
+				  <label><?php echo $this->form->ghana_card_number->getLabel(); ?></label>
+				  <div class="division"><?php echo $this->form->ghana_card_number; ?></div>
+				</div>
+
+				<div class="new-form-ui">
+				  <label><?php echo $this->form->payment_method->getLabel(); ?></label>
+				  <div class="division"><?php echo $this->form->payment_method; ?></div>
+				</div>
+
+				<div class="new-form-ui">
+				  <label><?php echo $this->form->salary_type->getLabel(); ?></label>
+				  <div class="division"><?php echo $this->form->salary_type; ?></div>
+				</div>
+
+				<div class="new-form-ui" id="iddiv_salary_group" style="display:none;">
+				  <label><?php echo $this->form->salary_group_code->getLabel(); ?></label>
+				  <div class="division"><?php echo $this->form->salary_group_code; ?></div>
+				</div>
+
+				<div class="new-form-ui" id="iddiv_custom_salary">
+				  <label><?php echo $this->form->custom_salary->getLabel(); ?></label>
+				  <div class="division"><?php echo $this->form->custom_salary; ?></div>
+				  <?php if(isset($this->msgarray['custom_salary'])){?>
+				     <span class="errors" id="errors-<?php echo $this->form->custom_salary->getId(); ?>"><?php echo $this->msgarray['custom_salary'];?></span>
+				  <?php }?>
+				</div>
 			
 			<div class="new-form-ui-submit">
 					<?php echo $this->form->submit; ?>
@@ -482,6 +520,20 @@ $(document).ready(function() {
         emprole_helper();
         displayReportingmanagers_emp('department_id','reporting_manager','emprole','id');
     });
+
+    function togglePayrollSalaryFields() {
+		var sType = $('#salary_type').val();
+		if (sType === 'salaryGroup') {
+			$('#iddiv_salary_group').show();
+			$('#iddiv_custom_salary').hide();
+		} else {
+			$('#iddiv_salary_group').hide();
+			$('#iddiv_custom_salary').show();
+		}
+	}
+	$('#salary_type').change(togglePayrollSalaryFields);
+	togglePayrollSalaryFields();
+    
     function emprole_helper()
     {
        if($.trim($("#emprole").val()) != '')
