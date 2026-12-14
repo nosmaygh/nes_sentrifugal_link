@@ -2,3 +2,11 @@ Sentrifugo/logs/*.log
 *.log
 .DS_Store
 Thumbs.db
+
+# Environment-specific Sentrifugo configs
+Sentrifugo/application/configs/application.ini
+Sentrifugo/public/db_constants.php
+Sentrifugo/public/application_constants.php
+Sentrifugo/public/site_constants.php
+Sentrifugo/public/email_constants.php
+Sentrifugo/public/mail_settings_constants.php
