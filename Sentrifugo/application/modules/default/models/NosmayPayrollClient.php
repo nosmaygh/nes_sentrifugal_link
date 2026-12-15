@@ -19,10 +19,10 @@ class Default_Model_NosmayPayrollClient
             return $envUrl;
         }
         $opts = self::getOptions();
-         //return !empty($opts['api']['url']) ? $opts['api']['url'] : 'http://host.docker.internal:8000/api/v1/sync/employee';
-        return !empty($opts['api']['url'])
-            ? $opts['api']['url']
-            : 'https://payroll.nosmay.biz/api/v1/sync/employee';
+         return !empty($opts['api']['url']) ? $opts['api']['url'] : 'http://host.docker.internal:8000/api/v1/sync/employee';
+        // return !empty($opts['api']['url'])
+        //     ? $opts['api']['url']
+        //     : 'https://payroll.nosmay.biz/api/v1/sync/employee';
     }
 
     public static function getApiKey()
@@ -171,7 +171,7 @@ class Default_Model_NosmayPayrollClient
                     e.payment_method, 
                     e.salary_type, 
                     e.salary_group_code, 
-                    e.custom_salary
+                    e.custom_salary,
                     p.prefix AS prefix_name,
                     d.deptname AS department_name,
                     d.deptcode AS department_code,
