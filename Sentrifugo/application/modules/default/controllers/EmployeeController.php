@@ -1202,6 +1202,14 @@ class Default_EmployeeController extends Zend_Controller_Action
 							$employeeform->setDefault('salary_type', !empty($data['salary_type']) ? $data['salary_type'] : 'custom');
 							$employeeform->setDefault('salary_group_code', $data['salary_group_code'] ?? '');
 							$employeeform->setDefault('custom_salary', $data['custom_salary'] ?? '');
+							$employeeform->setDefault('bank_name', $data['bank_name'] ?? '');
+							$employeeform->setDefault('bank_branch', $data['bank_branch'] ?? '');
+							$employeeform->setDefault('bank_account_name', $data['bank_account_name'] ?? '');
+							$employeeform->setDefault('bank_account_number', $data['bank_account_number'] ?? '');
+							$employeeform->setDefault('bank_currency', !empty($data['bank_currency']) ? $data['bank_currency'] : 'GHS');
+							$employeeform->setDefault('mobile_money_provider', $data['mobile_money_provider'] ?? '');
+							$employeeform->setDefault('mobile_money_number', $data['mobile_money_number'] ?? '');
+							$employeeform->setDefault('mobile_money_name', $data['mobile_money_name'] ?? '');
 							//splitting employee id
 							$employeeId = !empty($data['employeeId'])?$data['employeeId']:'';
 							$identity_code_model = new Default_Model_Identitycodes();
@@ -1849,6 +1857,14 @@ class Default_EmployeeController extends Zend_Controller_Action
 		$salary_type = $this->_request->getParam('salary_type',null);
 		$salary_group_code = $this->_request->getParam('salary_group_code',null);
 		$custom_salary = $this->_request->getParam('custom_salary',null);
+		$bank_name = trim((string) $this->_request->getParam('bank_name', ''));
+		$bank_branch = trim((string) $this->_request->getParam('bank_branch', ''));
+		$bank_account_name = trim((string) $this->_request->getParam('bank_account_name', ''));
+		$bank_account_number = trim((string) $this->_request->getParam('bank_account_number', ''));
+		$bank_currency = strtoupper(trim((string) $this->_request->getParam('bank_currency', 'GHS')));
+		$mobile_money_provider = trim((string) $this->_request->getParam('mobile_money_provider', ''));
+		$mobile_money_number = trim((string) $this->_request->getParam('mobile_money_number', ''));
+		$mobile_money_name = trim((string) $this->_request->getParam('mobile_money_name', ''));
 		$emp_id = '';
 		$employeeNumId = trim($this->_getParam('employeeNumId',null));
 		//employee id
@@ -2065,6 +2081,14 @@ class Default_EmployeeController extends Zend_Controller_Action
                                 'salary_type'=>($salary_type!=''?$salary_type:'custom'),
                                 'salary_group_code'=>($salary_type==='salaryGroup' && $salary_group_code!=''?$salary_group_code:NULL),
                                 'custom_salary'=>($custom_salary!=='' && $custom_salary!==null?(float)$custom_salary:0.00),
+								'bank_name'=>($payment_method === 'bank' && $bank_name !== '' ? $bank_name : NULL),
+                                'bank_branch'=>($payment_method === 'bank' && $bank_branch !== '' ? $bank_branch : NULL),
+                                'bank_account_name'=>($payment_method === 'bank' && $bank_account_name !== '' ? $bank_account_name : NULL),
+                                'bank_account_number'=>($payment_method === 'bank' && $bank_account_number !== '' ? $bank_account_number : NULL),
+                                'bank_currency'=>($payment_method === 'bank' ? ($bank_currency !== '' ? $bank_currency : 'GHS') : NULL),
+                                'mobile_money_provider'=>($payment_method === 'mobile_money' && $mobile_money_provider !== '' ? $mobile_money_provider : NULL),
+                                'mobile_money_number'=>($payment_method === 'mobile_money' && $mobile_money_number !== '' ? $mobile_money_number : NULL),
+                                'mobile_money_name'=>($payment_method === 'mobile_money' && $mobile_money_name !== '' ? $mobile_money_name : NULL),
                                 'modifiedby'=>$loginUserId,
                                 'modifieddate'=>gmdate("Y-m-d H:i:s")
 							);

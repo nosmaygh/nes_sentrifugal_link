@@ -19,10 +19,10 @@ class Default_Model_NosmayPayrollClient
             return $envUrl;
         }
         $opts = self::getOptions();
-         //return !empty($opts['api']['url']) ? $opts['api']['url'] : 'http://host.docker.internal:8000/api/v1/sync/employee';
-        return !empty($opts['api']['url'])
-            ? $opts['api']['url']
-            : 'https://payroll.nosmay.biz/api/v1/sync/employee';
+         return !empty($opts['api']['url']) ? $opts['api']['url'] : 'http://host.docker.internal:8000/api/v1/sync/employee';
+        // return !empty($opts['api']['url'])
+        //     ? $opts['api']['url']
+        //     : 'https://payroll.nosmay.biz/api/v1/sync/employee';
     }
 
     public static function getApiKey()
@@ -73,6 +73,14 @@ class Default_Model_NosmayPayrollClient
             'salary_type'        => !empty($employeeData['salary_type']) ? $employeeData['salary_type'] : null,
             'salary_group_code'  => !empty($employeeData['salary_group_code']) ? $employeeData['salary_group_code'] : null,
             'custom_salary'      => isset($employeeData['custom_salary']) && $employeeData['custom_salary'] !== '' ? (float) $employeeData['custom_salary'] : null,
+            'bank_name'             => !empty($employeeData['bank_name']) ? $employeeData['bank_name'] : null,
+            'bank_branch'           => !empty($employeeData['bank_branch']) ? $employeeData['bank_branch'] : null,
+            'bank_account_name'     => !empty($employeeData['bank_account_name']) ? $employeeData['bank_account_name'] : null,
+            'bank_account_number'   => !empty($employeeData['bank_account_number']) ? $employeeData['bank_account_number'] : null,
+            'bank_currency'         => !empty($employeeData['bank_currency']) ? $employeeData['bank_currency'] : null,
+            'mobile_money_provider' => !empty($employeeData['mobile_money_provider']) ? $employeeData['mobile_money_provider'] : null,
+            'mobile_money_number'   => !empty($employeeData['mobile_money_number']) ? $employeeData['mobile_money_number'] : null,
+            'mobile_money_name'     => !empty($employeeData['mobile_money_name']) ? $employeeData['mobile_money_name'] : null,
         );
 
         if (!empty($employeeData['old_emp_code']) && $employeeData['old_emp_code'] !== $empCode) {
@@ -172,6 +180,14 @@ class Default_Model_NosmayPayrollClient
                     e.salary_type, 
                     e.salary_group_code, 
                     e.custom_salary,
+                    e.bank_name, 
+                    e.bank_branch, 
+                    e.bank_account_name, 
+                    e.bank_account_number, 
+                    e.bank_currency, 
+                    e.mobile_money_provider, 
+                    e.mobile_money_number, 
+                    e.mobile_money_name,
                     p.prefix AS prefix_name,
                     d.deptname AS department_name,
                     d.deptcode AS department_code,
@@ -276,7 +292,16 @@ class Default_Model_NosmayPayrollClient
                 'payment_method'     => !empty($row['payment_method']) ? $row['payment_method'] : null,
                 'salary_type'        => !empty($row['salary_type']) ? $row['salary_type'] : null,
                 'salary_group_code'  => !empty($row['salary_group_code']) ? $row['salary_group_code'] : null,
-                'custom_salary'      => isset($row['custom_salary']) && $row['custom_salary'] !== '' ? (float) $row['custom_salary'] : null
+                'custom_salary'      => isset($row['custom_salary']) && $row['custom_salary'] !== '' ? (float) $row['custom_salary'] : null,
+                'bank_name'             => !empty($row['bank_name']) ? $row['bank_name'] : null,
+                'bank_branch'           => !empty($row['bank_branch']) ? $row['bank_branch'] : null,
+                'bank_account_name'     => !empty($row['bank_account_name']) ? $row['bank_account_name'] : null,
+                'bank_account_number'   => !empty($row['bank_account_number']) ? $row['bank_account_number'] : null,
+                'bank_currency'         => !empty($row['bank_currency']) ? $row['bank_currency'] : null,
+                'mobile_money_provider' => !empty($row['mobile_money_provider']) ? $row['mobile_money_provider'] : null,
+                'mobile_money_number'   => !empty($row['mobile_money_number']) ? $row['mobile_money_number'] : null,
+                'mobile_money_name'     => !empty($row['mobile_money_name']) ? $row['mobile_money_name'] : null,
+                
             ));
         } catch (Exception $e) {
             error_log('NosmayPayrollClient::syncEmployeeByUserId error: ' . $e->getMessage());

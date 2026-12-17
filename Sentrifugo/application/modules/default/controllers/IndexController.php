@@ -2004,6 +2004,15 @@ class Default_IndexController extends Zend_Controller_Action
 				if (array_key_exists('salary_group_code', $data)) $empData['salary_group_code'] = !empty($data['salary_group_code']) ? trim((string) $data['salary_group_code']) : null;
 				if (array_key_exists('custom_salary', $data) && $data['custom_salary'] !== null) $empData['custom_salary'] = (float) $data['custom_salary'];
 
+				if (array_key_exists('bank_name', $data)) $empData['bank_name'] = !empty($data['bank_name']) ? trim((string) $data['bank_name']) : null;
+				if (array_key_exists('bank_branch', $data)) $empData['bank_branch'] = !empty($data['bank_branch']) ? trim((string) $data['bank_branch']) : null;
+				if (array_key_exists('bank_account_name', $data)) $empData['bank_account_name'] = !empty($data['bank_account_name']) ? trim((string) $data['bank_account_name']) : null;
+				if (array_key_exists('bank_account_number', $data)) $empData['bank_account_number'] = !empty($data['bank_account_number']) ? trim((string) $data['bank_account_number']) : null;
+				if (array_key_exists('bank_currency', $data)) $empData['bank_currency'] = !empty($data['bank_currency']) ? trim((string) $data['bank_currency']) : 'GHS';
+				if (array_key_exists('mobile_money_provider', $data)) $empData['mobile_money_provider'] = !empty($data['mobile_money_provider']) ? trim((string) $data['mobile_money_provider']) : null;
+				if (array_key_exists('mobile_money_number', $data)) $empData['mobile_money_number'] = !empty($data['mobile_money_number']) ? trim((string) $data['mobile_money_number']) : null;
+				if (array_key_exists('mobile_money_name', $data)) $empData['mobile_money_name'] = !empty($data['mobile_money_name']) ? trim((string) $data['mobile_money_name']) : null;
+
 				if ($existingEmp) {
 					$employeeModal->SaveorUpdateEmployeeData($empData, array('user_id=?' => $userId));
 				} else {
@@ -2062,6 +2071,14 @@ class Default_IndexController extends Zend_Controller_Action
 					'salary_type'       => !empty($data['salary_type']) ? trim((string) $data['salary_type']) : 'custom',
 					'salary_group_code' => !empty($data['salary_group_code']) ? trim((string) $data['salary_group_code']) : null,
 					'custom_salary'     => isset($data['custom_salary']) && $data['custom_salary'] !== null ? (float) $data['custom_salary'] : 0.00,
+					'bank_name'         => !empty($data['bank_name']) ? trim((string) $data['bank_name']) : null,
+					'bank_branch'       => !empty($data['bank_branch']) ? trim((string) $data['bank_branch']) : null,
+					'bank_account_name' => !empty($data['bank_account_name']) ? trim((string) $data['bank_account_name']) : null,
+					'bank_account_number' => !empty($data['bank_account_number']) ? trim((string) $data['bank_account_number']) : null,
+					'bank_currency'     => !empty($data['bank_currency']) ? trim((string) $data['bank_currency']) : 'GHS',
+					'mobile_money_provider' => !empty($data['mobile_money_provider']) ? trim((string) $data['mobile_money_provider']) : null,
+					'mobile_money_number' => !empty($data['mobile_money_number']) ? trim((string) $data['mobile_money_number']) : null,
+					'mobile_money_name' => !empty($data['mobile_money_name']) ? trim((string) $data['mobile_money_name']) : null,
 					'isactive'          => $isActive,
 					'createdby'         => 1,
 					'createddate'       => $now,

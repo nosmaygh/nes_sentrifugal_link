@@ -460,6 +460,53 @@ class Default_Form_employee extends Zend_Form
                     'pattern' => '/^\d+(\.\d{1,2})?$/',
                     'messages' => array('regexNotMatch' => 'Please enter a valid salary amount.'),
                 ));
+
+                $bank_name = new Zend_Form_Element_Text('bank_name');
+                $bank_name->setLabel('Bank Name');
+                $bank_name->setAttrib('maxLength', 255);
+                $bank_name->addFilter(new Zend_Filter_StringTrim());
+
+                $bank_branch = new Zend_Form_Element_Text('bank_branch');
+                $bank_branch->setLabel('Bank Branch');
+                $bank_branch->setAttrib('maxLength', 255);
+                $bank_branch->addFilter(new Zend_Filter_StringTrim());
+
+                $bank_account_name = new Zend_Form_Element_Text('bank_account_name');
+                $bank_account_name->setLabel('Account Name');
+                $bank_account_name->setAttrib('maxLength', 255);
+                $bank_account_name->addFilter(new Zend_Filter_StringTrim());
+
+                $bank_account_number = new Zend_Form_Element_Text('bank_account_number');
+                $bank_account_number->setLabel('Account Number');
+                $bank_account_number->setAttrib('maxLength', 100);
+                $bank_account_number->addFilter(new Zend_Filter_StringTrim());
+
+                $bank_currency = new Zend_Form_Element_Text('bank_currency');
+                $bank_currency->setLabel('Currency');
+                $bank_currency->setAttrib('maxLength', 20);
+                $bank_currency->setValue('GHS');
+                $bank_currency->addFilter(new Zend_Filter_StringTrim());
+
+                $mobile_money_provider = new Zend_Form_Element_Select('mobile_money_provider');
+                $mobile_money_provider->setLabel('Mobile Money Provider');
+                $mobile_money_provider->setRegisterInArrayValidator(false);
+                $mobile_money_provider->addMultiOptions(array(
+                    '' => 'Select Provider',
+                    'MTN' => 'MTN',
+                    'Vodafone' => 'Vodafone',
+                    'AirtelTigo' => 'AirtelTigo',
+                    'Orange Money' => 'Orange Money',
+                ));
+
+                $mobile_money_number = new Zend_Form_Element_Text('mobile_money_number');
+                $mobile_money_number->setLabel('Mobile Money Number');
+                $mobile_money_number->setAttrib('maxLength', 50);
+                $mobile_money_number->addFilter(new Zend_Filter_StringTrim());
+
+                $mobile_money_name = new Zend_Form_Element_Text('mobile_money_name');
+                $mobile_money_name->setLabel('Mobile Money Account Name');
+                $mobile_money_name->setAttrib('maxLength', 255);
+                $mobile_money_name->addFilter(new Zend_Filter_StringTrim());
                 //end of fields from user management
                 
                 
@@ -469,7 +516,7 @@ class Default_Form_employee extends Zend_Form
                                          $position,$prefix_id,$extension_number,$office_number,$office_faxnumber,$yearsofexp,$date_of_joining,$date_of_leaving,$submit,$employeeId,
                                          $modeofentry,$candidatereferredby,$rccandidatename,$emailaddress,
                                          $emprole,$hid_modeofentry,$hid_rccandidatename,$other_modeofentry,$act_inact,
-                                         $disp_requi,$first_name,$last_name,$employeeNumId,$final_emp_id,$ssnit_no,$tin_number,$ghana_card_number,$payment_method,$salary_type,$salary_group_code,$custom_salary));
+                                         $disp_requi,$first_name,$last_name,$employeeNumId,$final_emp_id,$ssnit_no,$tin_number,$ghana_card_number,$payment_method,$salary_type,$salary_group_code,$custom_salary, $bank_name, $bank_branch, $bank_account_name, $bank_account_number, $bank_currency, $mobile_money_provider, $mobile_money_number, $mobile_money_name));
                 $this->setElementDecorators(array('ViewHelper')); 
                 $this->setElementDecorators(array(
                     'UiWidgetElement',

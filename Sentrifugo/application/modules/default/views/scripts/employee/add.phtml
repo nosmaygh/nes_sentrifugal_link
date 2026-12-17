@@ -407,6 +407,44 @@ if(!empty($this->msgarray) && isset($this->msgarray))
 				  <div class="division"><?php echo $this->form->payment_method; ?></div>
 				</div>
 
+                <div id="iddiv_bank_details" style="display:none; clear:both;">
+					<div class="new-form-ui">
+					  <label class="required"><?php echo $this->form->bank_name->getLabel(); ?></label>
+					  <div class="division"><?php echo $this->form->bank_name; ?></div>
+					</div>
+					<div class="new-form-ui">
+					  <label><?php echo $this->form->bank_branch->getLabel(); ?></label>
+					  <div class="division"><?php echo $this->form->bank_branch; ?></div>
+					</div>
+					<div class="new-form-ui">
+					  <label class="required"><?php echo $this->form->bank_account_name->getLabel(); ?></label>
+					  <div class="division"><?php echo $this->form->bank_account_name; ?></div>
+					</div>
+					<div class="new-form-ui">
+					  <label class="required"><?php echo $this->form->bank_account_number->getLabel(); ?></label>
+					  <div class="division"><?php echo $this->form->bank_account_number; ?></div>
+					</div>
+					<div class="new-form-ui">
+					  <label class="required"><?php echo $this->form->bank_currency->getLabel(); ?></label>
+					  <div class="division"><?php echo $this->form->bank_currency; ?></div>
+					</div>
+				</div>
+
+				<div id="iddiv_momo_details" style="display:none; clear:both;">
+					<div class="new-form-ui">
+					  <label class="required"><?php echo $this->form->mobile_money_provider->getLabel(); ?></label>
+					  <div class="division"><?php echo $this->form->mobile_money_provider; ?></div>
+					</div>
+					<div class="new-form-ui">
+					  <label class="required"><?php echo $this->form->mobile_money_number->getLabel(); ?></label>
+					  <div class="division"><?php echo $this->form->mobile_money_number; ?></div>
+					</div>
+					<div class="new-form-ui">
+					  <label class="required"><?php echo $this->form->mobile_money_name->getLabel(); ?></label>
+					  <div class="division"><?php echo $this->form->mobile_money_name; ?></div>
+					</div>
+				</div>
+
 				<div class="new-form-ui">
 				  <label><?php echo $this->form->salary_type->getLabel(); ?></label>
 				  <div class="division"><?php echo $this->form->salary_type; ?></div>
@@ -533,6 +571,22 @@ $(document).ready(function() {
 	}
 	$('#salary_type').change(togglePayrollSalaryFields);
 	togglePayrollSalaryFields();
+
+    function togglePayrollPaymentFields() {
+		var pMethod = $('#payment_method').val();
+		if (pMethod === 'bank') {
+			$('#iddiv_bank_details').show();
+			$('#iddiv_momo_details').hide();
+		} else if (pMethod === 'mobile_money') {
+			$('#iddiv_bank_details').hide();
+			$('#iddiv_momo_details').show();
+		} else {
+			$('#iddiv_bank_details').hide();
+			$('#iddiv_momo_details').hide();
+		}
+	}
+	$('#payment_method').change(togglePayrollPaymentFields);
+	togglePayrollPaymentFields();
     
     function emprole_helper()
     {
